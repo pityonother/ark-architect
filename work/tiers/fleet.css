@@ -1,0 +1,58 @@
+#fleet{color:var(--sea)}
+.flThumb{display:grid;place-items:center;background:#172f40;border:1px solid #345366;width:84px;max-width:100%;height:48px;border-radius:6px;font:12px var(--data);color:#aadbd6;overflow:hidden}
+.flTools select{color:var(--ink);background:#1d3240;border:1px solid var(--line);font:13px var(--ui)}
+@media(max-width:760px){.flThumb{width:60px;height:42px;font-size:10px}}
+#fleetHint{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;margin-top:10px;padding:8px 10px;font-size:12px;background:#16383e;border:1px solid #29535c;color:var(--sea);white-space:normal}
+#fleetHint[hidden]{display:none}
+#fleetHint.caution{color:var(--stone);background:#362e26;border-color:#695037}
+#popup[data-kind=fleet]{width:min(1050px,95vw)}
+#popup[data-kind=fleet] #content{padding-top:1px}
+.flWrap{font-size:13px}
+.flStats,.flTools,.flRow{display:grid;align-items:center}
+.flStats{grid-template-columns:repeat(4,1fr);gap:10px;padding:16px 0}
+.flStats>div{display:grid;gap:1px;padding:12px 14px;background:#1b303e;border-radius:8px;border:1px solid #304856}
+.flStats small,.flStats span,.flRow span,.flFoot,.flSummary small,#flCount{color:var(--muted);font-size:12px}
+.flStats b{font:600 27px/1.2 var(--data);letter-spacing:-1px}
+.flStats>div:nth-child(3) b,.flMetric b,.flSummary>div>b{color:var(--sea)}
+.flStats>div:last-child b,.flMetric b.flRisk{color:var(--stone)}
+.flTools{grid-template-columns:minmax(0,1fr) 124px 175px auto;gap:8px}
+.flTools input,.flTools select,.flTools button{min-width:0;width:100%;height:36px;border-radius:6px;font-size:13px;padding:6px 10px}
+#flCount{margin:13px 0 6px;line-height:1.5}
+.flRow{grid-template-columns:84px minmax(0,1fr) 42px minmax(180px,22%) auto;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.flRow:hover{background:#1a2f3d}
+.flRow img{width:84px;height:50px;border-radius:5px;object-fit:cover;background:#0e202b}
+.flName,.flMetric{display:grid;min-width:0;gap:4px}
+.flName b,.flName span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+.flName b{font-size:14px}
+.flRow>strong{color:#d3e0ea;font-weight:500}
+.flOps,#flPager,.flSummary>div,.flEmpty{display:flex;gap:7px;align-items:center;justify-content:center}
+.flOps button,.flSummary button,#flPager button,.flEmpty button{font-size:12px;padding:7px 10px;border-radius:6px}
+.flOps button:last-child,.flSummary>div>button{background:#22484e;border-color:#386771;color:var(--sea);min-width:86px}
+.flOps button:last-child:hover,.flSummary>div>button:hover{background:#285b60}
+#flPager{margin:14px 0;gap:16px}
+.flFoot{font-size:12px;border-top:1px solid var(--line);padding-top:12px}
+.flEmpty{padding:35px 0}
+.flSummary{border:1px solid #35626b;border-radius:8px;padding:13px 15px;margin-bottom:16px;background:#18343d;color:var(--ink)}
+.flSummary>div{justify-content:space-between;flex-wrap:wrap}
+.flSummary>p,.flSummary>details{margin:8px 0;color:#d1e2eb;font-size:13px;line-height:1.65}
+.flSummary summary{cursor:pointer;color:var(--sea)}
+.flPairs{display:grid;gap:5px;margin-top:8px}
+.flPairs button{display:flex;flex-wrap:wrap;white-space:normal;justify-content:space-between;text-align:left}
+.flPairs span{font-size:12px;color:#bcd1df}
+.flSummary .flStage{justify-content:flex-start;background:#132933;padding:8px 10px;border-radius:5px;margin-bottom:9px;font-size:12px}
+.flStage span{color:var(--muted)}
+@media(max-width:910px){.flStats{grid-template-columns:repeat(2,1fr);gap:6px}.flStats>div{padding:7px 10px}.flStats b{font-size:21px}.flRow{grid-template-columns:70px minmax(0,1fr) 33px 155px auto;gap:7px}.flRow img{width:70px;height:46px}.flOps button{padding-inline:7px}.brand i{display:none}}
+@media(max-width:760px){
+ .flTools{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto;gap:5px}
+ .flTools input{grid-column:1/-1}
+ .flTools select,.flTools button{height:33px;padding:4px;font-size:12px}
+ .flRow{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
+ .flMetric{grid-column:1/3;gap:1px}.flOps{grid-column:3}.flMetric b,.flName b{font-size:12px}
+ .flRow>strong{grid-column:3;grid-row:1;justify-self:end}
+ .flName{grid-column:2/4;padding-right:34px;grid-row:1}.flRow span{font-size:11px}
+ .flStats span{font-size:10px}.flStats{padding:9px 0}
+ #popup[data-kind=fleet] #content{padding-inline:11px}
+ #fleet{padding-inline:8px}.flOps button{font-size:11px;padding:6px}.flOps button:last-child{min-width:70px}
+}
+@media(max-width:590px){#fleet svg{display:none}.topActions{gap:4px}.topActions button{padding-inline:7px}.brand svg{display:none}}
+@media(max-width:375px){#fleet,.topActions button{font-size:11px;padding-inline:4px}.flRow img{width:51px;height:35px}.flMetric span{line-height:1.4}.flStats>div{padding:6px}.flStats small{font-size:11px}}

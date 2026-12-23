@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lookout base Pve · 换材预览 | 方舟建筑工坊</title>
+<style>/*CSS*/</style></head><body>
+<header>
+ <div class="brand"><svg viewBox="0 0 42 42" width="35" height="35" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 30 21 40 39 30 21 20Z" fill="#1c595b"/><path d="M3 21 21 31 39 21 21 11Z" fill="#163c45"/><path d="M3 12 21 22 39 12 21 2Z" fill="currentColor"/></svg><b>ARK <span>Architect</span></b><i></i>换材预览</div>
+ <div class="topActions"><button id="browse"><i data-icon="library-big"></i><span>示例库</span></button><button id="import"><i data-icon="folder-input"></i><span>导入模板</span></button></div>
+</header>
+<main>
+ <section class="viewer">
+  <div class="controls">
+   <div class="segment" id="mode"><button data-show="source">原建筑</button><button data-show="split" class="on"><i data-icon="columns-2"></i>对照</button><button data-show="target">换材后</button></div>
+   <div class="lights segment"><button data-preset="studio" class="on"><i data-icon="box"></i><span>展厅</span></button><button data-preset="day"><i data-icon="sun-medium"></i><span>日光</span></button><button data-preset="night"><i data-icon="moon-star"></i><span>夜景</span></button></div>
+   <button id="reset" aria-label="重置视角" title="重置视角"><i data-icon="rotate-ccw"></i><span>重置视角</span></button>
+   <button id="expand" aria-label="收起侧栏" title="收起侧栏"><i data-icon="maximize"></i></button>
+  </div>
+  <div id="scene" data-mode="split">
+   <div id="under" class="plate"><canvas id="before" aria-label="原建筑三维视图"></canvas></div>
+   <div id="over" class="plate"><canvas id="after" aria-label="石制替换为泰克后的三维视图"></canvas></div>
+   <div id="divider" role="slider" tabindex="0" aria-label="对照分界线，左右拖动" aria-valuemin="0" aria-valuemax="100" aria-valuenow="46"><span><i data-icon="chevrons-left-right"></i></span></div>
+   <div class="sideLabel left"><i></i>原建筑 <b>石制</b></div>
+   <div class="sideLabel right"><i></i>换材后 <b>泰克</b></div>
+   <div class="viewNav"><button id="iso" class="on">透视</button><button id="back">反向</button><button id="front">正面</button><button id="top">俯视</button><button id="grid" title="地面网格" aria-label="地面网格"><i data-icon="grid-3x3"></i></button></div>
+   <div id="picked" hidden><span></span><button id="dismiss" aria-label="取消选中"><i data-icon="x"></i></button></div>
+   <div id="message" role="status" hidden></div>
+  </div>
+  <footer><span><i data-icon="mouse-pointer-2"></i>拖动旋转　右键平移　滚轮缩放　点选构件</span><span>拖动中线对照 · 按住空格看原建筑</span></footer>
+ </section>
+ <aside>
+  <div id="scroll">
+   <div class="project">
+    <div class="source"><a id="link" target="_blank" rel="noopener noreferrer"></a><span id="by"></span></div>
+    <h1 id="name"></h1>
+    <div id="summary"></div>
+    <button id="photo" title="放大作者配图"><img alt="原作配图"><span><i data-icon="image"></i>原作配图</span><i data-icon="expand"></i></button>
+   </div>
+   <section class="rule">
+    <h2>替换范围</h2>
+    <div class="path"><b><i class="swatch stone"></i>石制</b><i data-icon="arrow-right"></i><b><i class="swatch tek"></i>泰克</b></div>
+    <div class="numbers"><span>将替换 <b id="changes"></b></span><span class="locked"><i data-icon="lock-keyhole"></i>保留温室 <b id="green"></b></span></div>
+    <div class="bar"><div id="bar"></div><div id="locked"></div></div>
+    <p id="protection"></p>
+    <p id="warnings" hidden></p>
+    <button id="choose"><i data-icon="list-filter"></i><span id="chooseText"></span><i data-icon="chevron-right"></i></button>
+   </section>
+   <section class="finish">
+    <h2>换材件的皮肤</h2>
+    <div class="segment"><button class="on" id="strip">显示泰克本色</button><button id="retain">保留原皮肤</button></div>
+    <p id="skinInfo"></p><p id="skinLimit"></p>
+   </section>
+   <button id="audit"><i data-icon="scan-search"></i>查看换材前后检查结果<i data-icon="chevron-right"></i></button>
+  </div>
+  <div class="actions">
+   <button id="save"><i data-icon="download"></i>导出泰克副本</button>
+   <button id="raw"><i data-icon="file-down"></i>另存原件</button>
+   <small>模板锤 JSON · 可拖回工坊编辑</small>
+  </div>
+ </aside>
+</main>
+<input id="local" type="file" accept=".json,.txt,.arkwork" hidden>
+<dialog id="popup"><div class="heading"><h2 id="dialogName"></h2><button id="close" aria-label="关闭"><i data-icon="x"></i></button></div><div id="content"></div></dialog>
+<div id="loading"><b>方舟建筑工坊</b><span>正在载入本机模型与贴图…</span></div>
+<script>window.onerror=function(m){const o=document.getElementById('loading');if(o)o.lastElementChild.textContent=String(m)+' · 请使用开启硬件加速的桌面版 Edge 或 Chrome'}</script>
+@@ASSETS@@
+<script>/*APP*/</script>
+</body></html>

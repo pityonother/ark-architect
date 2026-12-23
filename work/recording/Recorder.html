@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>工坊录屏台 · 本地录制</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eff9fb;background:#07141e radial-gradient(ellipse at 28% 0%,#12424b,transparent 66%) fixed;font:15px/1.7 "Microsoft YaHei UI",sans-serif}main{width:min(960px,94vw);margin:6vh auto}small,footer,p{color:#adcad2}small{letter-spacing:.14em}h1{font-size:clamp(24px,4vw,38px);margin:10px 0}strong,a{color:#7aebd9}p{margin:5px 0 20px}article{background:#0b1f2a;border:1px solid #274452;border-radius:16px;padding:clamp(13px,3vw,27px);box-shadow:0 18px 60px #0004}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}time{font:30px Consolas,monospace;letter-spacing:.04em}#state{color:#b0ccda}#state:before{display:inline-block;content:"";background:#7aebd9;width:10px;height:10px;margin:0 9px 1px 0;border-radius:50%}#state.active:before{background:#ff806d;box-shadow:0 0 12px #ff806d}#screen{display:grid;place-items:center;position:relative;background:#040f17;min-height:170px;border:1px solid #24404a;border-radius:10px;overflow:hidden;margin:18px 0}video{width:100%;max-height:45vh;display:block}#empty{position:absolute;text-align:center;color:#afc8cf;padding:0 12px}select,button,#again{font:inherit;padding:10px 16px;border-radius:8px;color:#e8fafc;background:#112f3d;border:1px solid #375866;cursor:pointer;text-decoration:none}button:disabled,select:disabled{opacity:.44;cursor:default}#start{border:0;color:#072326;background:#6fedd5;font-weight:700}#stop:enabled{background:#fb947c;color:#15110d;font-weight:700}#again{color:#7aebd9}#message{margin:14px 0 0;font-size:14px}footer{margin:19px 4px;font-size:14px}a{margin-right:15px;text-underline-offset:4px}.right{margin-left:auto}label{color:#bed8df}@media(max-width:650px){.right{margin:0}main{margin:20px auto}}
+</style>
+<main><small>ARK　/　方舟建筑工坊</small><h1>录制工坊演示</h1>
+<p>先打开要展示的页面，再点「选择画面并录制」。在弹窗选 <strong>Microsoft Edge 标签页</strong> 或 <strong>Chrome 标签页</strong>，点工坊页面并共享。</p>
+<article><header><span id="state" role="status">准备就绪</span><time id="clock">00:00:00</time></header>
+<div id="screen"><video id="preview" autoplay muted playsinline></video><div id="empty">只录所选画面 · 静音 · 保存在本机</div></div>
+<div class="row"><button id="start">选择画面并录制</button><button id="stop" disabled>停止并保存</button><a hidden id="again">再次保存</a>
+<label class="right">画质 <select id="quality"><option value="1080">最高 1080p · 60 帧</option><option value="1440">最高 1440p · 60 帧</option><option value="30">最高 1080p · 30 帧</option></select></label></div>
+<p id="message" aria-live="polite">开始后可切回工坊操作。演示结束时，点浏览器的「停止共享」也会自动保存。</p>
+</article>
+<footer>录制期间请保持本页打开。文件保存在浏览器下载目录，关闭前请确认视频已下载。实际分辨率和帧率取决于所选画面与本机负载。<br>需要跨标签页演示时，可选「窗口」并指定工坊所在的浏览器。切换到其他标签页时也会录到内容。<br><br>
+<a target="_blank" rel="noopener" href="Lookout-Materials/Preview.html">打开多材质预览 ↗</a><a target="_blank" rel="noopener" href="Lookout-Materials/Steampunk-212.html">打开蒸汽朋克小屋 ↗</a><a target="_blank" rel="noopener" href="ARK-Architect.html">打开完整工坊 ↗</a></footer></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), start=$('start'), stop=$('stop'), q=$('quality'), again=$('again'), message=$('message'), preview=$('preview'), state=$('state');
+let recorder=null,stream=null,clock=0,url='',busy=false;
+function setState(text,active=false){state.textContent=text;state.classList.toggle('active',active)}
+let videoOut=null,pipe=null;
+function fixed(track,w,h){
+ if(typeof MediaStreamTrackProcessor==='undefined'||typeof MediaStreamTrackGenerator==='undefined'||!window.VideoFrame)throw Error('请使用本机新版 Edge 或 Chrome');
+ const source=new MediaStreamTrackProcessor({track}),dest=new MediaStreamTrackGenerator({kind:'video'});
+ const surface=new OffscreenCanvas(w,h),ctx=surface.getContext('2d',{alpha:false,desynchronized:true});
+ pipe=new AbortController();
+ source.readable.pipeThrough(new TransformStream({transform(f,ctrl){
+  try{
+   const k=Math.min(w/f.displayWidth,h/f.displayHeight),a=Math.round(f.displayWidth*k),b=Math.round(f.displayHeight*k);
+   ctx.fillStyle='#060f15';ctx.fillRect(0,0,w,h);
+   ctx.drawImage(f,(w-a)>>1,(h-b)>>1,a,b);
+   ctrl.enqueue(new VideoFrame(surface,{timestamp:f.timestamp}));
+  }finally{f.close()}
+ }})).pipeTo(dest.writable,{signal:pipe.signal}).catch(e=>{if(e.name!=='AbortError'&&videoOut===dest)finish()});
+ videoOut=dest;return new MediaStream([dest])
+}
+function release(){
+ clearInterval(clock); if(pipe)pipe.abort();pipe=null;if(videoOut)videoOut.stop();videoOut=null; if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;preview.srcObject=null;$('empty').hidden=false;
+ start.disabled=q.disabled=busy=false;stop.disabled=true;recorder=null;
+}
+function finish(){
+ if(!recorder||recorder.state==='inactive')return;
+ setState('正在保存…');stop.disabled=true;recorder.stop();
+}
+function fmt(n){return String(n).padStart(2,'0')}
+stop.onclick=finish;
+window.addEventListener('beforeunload',e=>{if(recorder){e.preventDefault();e.returnValue=''}})
+start.onclick=async()=>{
+ if(busy)return;
+ if(!navigator.mediaDevices?.getDisplayMedia||!window.MediaRecorder){message.textContent='请用桌面版 Edge 或 Chrome 直接打开本页。';return}
+ const h=q.value==='1440'?1440:1080, fps=q.value==='30'?30:60,w=h*16/9;
+ const options={video:{displaySurface:'browser',width:{max:w},height:{max:h},frameRate:{ideal:fps,max:fps}},audio:false,selfBrowserSurface:'exclude',surfaceSwitching:'exclude',systemAudio:'exclude'};
+ try{
+ start.disabled=q.disabled=busy=true;setState('等待选择画面');
+ stream=await navigator.mediaDevices.getDisplayMedia(options);
+ const track=stream.getVideoTracks()[0],video=fixed(track,w,h);
+ const codecs=[h===1440?'video/mp4;codecs=avc1.640033':'video/mp4;codecs=avc1.64002a','video/mp4;codecs=avc1','video/webm;codecs=vp9','video/webm;codecs=vp8'];
+ const chunks=[];let issue='';
+ for(const mimeType of codecs)if(MediaRecorder.isTypeSupported(mimeType)){
+  try{recorder=new MediaRecorder(video,{mimeType,videoBitsPerSecond:h===1440?24000000:fps===60?16000000:10000000});recorder.start(1000);break}catch{recorder=null}
+ }
+ if(!recorder)throw Error('浏览器没有可用的视频编码器');
+ const videoType=recorder.mimeType.split(';')[0],ext=videoType.split('/')[1],now=new Date();
+ const name='ARK-'+[now.getFullYear(),fmt(now.getMonth()+1),fmt(now.getDate())].join('')+'-'+[now.getHours(),now.getMinutes(),now.getSeconds()].map(fmt).join('')+'.'+ext;
+ const t0=performance.now();
+ let bytes=0;
+ const tick=()=>{const n=Math.floor((performance.now()-t0)/1000),s=track.getSettings();$('clock').textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(fmt).join(':');setState('录制中　'+w+' × '+h+'　'+ext.toUpperCase()+'　'+(bytes/1048576).toFixed(1)+' MB',true)};
+ recorder.ondataavailable=e=>{if(e.data.size){chunks.push(e.data);bytes+=e.data.size}};
+ recorder.onerror=e=>{issue=e.error?.message||'编码中断';finish()};
+ recorder.onstop=()=>{
+  release();
+  if(!bytes){setState('没有录到画面');message.textContent=(issue||'录制时间过短')+'。请选 1080p · 30 帧后重试。';return}
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(new Blob(chunks,{type:videoType}));again.href=url;again.download=name;again.hidden=false;
+  setState(issue?'录制中断，已保留片段':'已结束　'+(bytes/1048576).toFixed(1)+' MB');message.textContent=(issue?issue+'。':'')+'已发起下载 '+name+'。如未下载，请点「再次保存」。';again.click()
+ };
+ track.addEventListener('ended',finish,{once:true});
+ again.hidden=true;stop.disabled=false;$('empty').hidden=true;preview.srcObject=stream;preview.play().catch(()=>{});
+ message.textContent='可以回到工坊演示了。点击浏览器「停止共享」或本页「停止并保存」即可结束。';
+ tick();clock=setInterval(tick,500);
+ if(track.readyState==='ended')finish()
+ }catch(e){release();setState('准备就绪');again.hidden=!url;message.textContent=e.name==='NotAllowedError'?'未共享画面，可重新选择。请在浏览器中允许共享目标标签页。':'录制未启动。'+e.message}
+};
+</script></html>

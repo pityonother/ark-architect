@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>白汐 · 双翼工坊  |  一层动线与工坊预览</title>
+<style>
+:root{color-scheme:dark;--deep:#0d202d;--panel:#162f40;--ink:#ebf5f7;--mist:#a1bac8;--tide:#74e8da;--sand:#ffd18a;--rule:#315364;--mono:Consolas,'Cascadia Mono',monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--deep);color:var(--ink);font:15px/1.55 "Microsoft YaHei UI","PingFang SC",sans-serif}
+main,header,footer{width:min(1540px,94%);margin:auto}
+header,.banner,.actions,.toggle,nav,.link,.line,.title,.total,.foot{display:flex;align-items:center}
+header{padding:26px 0 22px;justify-content:space-between;gap:20px;border-bottom:1px solid var(--rule)}
+.banner{gap:16px}
+.logo{width:52px;color:var(--tide)}
+h1,h2,p{margin:0}
+h1{font:bold clamp(22px,2vw,32px)/1.25 'Microsoft YaHei UI',sans-serif;letter-spacing:1px}
+.eyebrow{font:12px/1.4 var(--mono);color:var(--tide);letter-spacing:2.8px;display:block;margin-bottom:3px}
+.actions{gap:12px}
+button,a{font:inherit;color:inherit;cursor:pointer;transition:background .14s,color .14s}
+button{border:0;background:none}
+:focus-visible{outline:2px solid var(--sand);outline-offset:3px}
+.link{text-decoration:none;padding:10px 16px;gap:9px;font-weight:600;font-size:14px;border:1px solid var(--rule);border-radius:7px}
+.link:hover,.toggle button:hover{background:var(--rule)}
+.link.save{color:var(--deep);background:var(--tide);border-color:var(--tide)}
+.link.save:hover{background:var(--ink)}
+.link svg{height:17px;width:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav{justify-content:space-between;gap:15px;padding:18px 0}
+.toggle{gap:4px}
+.toggle button{color:var(--mist);font-weight:600;padding:7px 17px;border-radius:6px}
+.toggle [aria-pressed="true"]{background:var(--rule);color:var(--ink)}
+.scale{font-size:13px;color:var(--mist);letter-spacing:1px}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(342px,28vw,420px);gap:24px;align-items:start}
+nav{grid-column:1/-1;margin-bottom:-24px}
+figure{margin:0;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#203746;border-radius:12px}
+figure>svg{display:block;width:100%;aspect-ratio:1150/865;max-height:max(54vh,530px);height:auto}
+image{pointer-events:none}figure .label{font:bold 22px 'Microsoft YaHei UI',sans-serif;fill:var(--ink)}
+figure .num{font:bold 22px var(--mono);fill:var(--deep)}
+figcaption{border-top:1px solid var(--rule);width:100%;font-size:13px;color:var(--mist);padding:13px 22px;background:var(--panel);line-height:1.8}
+figcaption strong{color:var(--ink);margin-right:12px}
+aside{padding:3px 7px 0 6px}
+.title{color:var(--mist);font-size:13px;gap:10px;justify-content:space-between}
+h2{font-size:21px;color:var(--ink);line-height:1.45}
+#choices{display:grid;gap:9px;margin:18px 0 23px}
+.trip{text-align:left;width:100%;padding:12px 15px 12px 18px;background:var(--panel);border:1px solid transparent;position:relative;border-radius:9px}
+.trip:hover{border-color:var(--rule)}
+.trip[aria-pressed="true"]{border-color:var(--tide);background:#193e4b}
+.trip[aria-pressed="true"] .line{color:var(--tide)}
+.trip[aria-pressed="true"]::before{content:"";position:absolute;left:-1px;width:4px;height:25px;top:14px;border-radius:3px;background:var(--tide)}
+.line,.total{justify-content:space-between;gap:4px}
+.line{font-weight:700;font-size:17px}
+.line span:last-child{font:600 18px var(--mono)}
+.route{display:block;margin-top:5px;color:var(--mist);font-size:13px}
+.trip[aria-pressed="true"] .route{color:var(--ink)}
+.total{font-size:14px;margin:13px 0;color:var(--ink)}
+.total b{font:600 16px var(--mono);color:var(--sand)}
+.note{font-size:14px;line-height:1.85;color:var(--mist)}
+.explanation{margin-top:18px}
+.explanation h3{font-size:17px;color:var(--tide);margin:24px 0 6px}
+.explanation p{color:var(--mist);line-height:1.9}
+.back{font-weight:600;color:var(--tide);margin-top:20px;padding:7px 0}
+footer{margin:23px auto 0;border-top:1px solid var(--rule);padding:18px 0 27px;color:var(--mist);font-size:13px}
+.foot{justify-content:space-between;gap:22px;flex-wrap:wrap}
+details{margin-top:11px;max-width:960px}
+summary{cursor:pointer;color:var(--ink);width:max-content}
+details p{margin-top:8px;line-height:1.85}
+[hidden]{display:none!important}
+@media(min-width:1450px){figure>svg{max-height:70vh}}
+@media(max-width:1100px){main{gap:16px;grid-template-columns:minmax(0,1fr) 309px}nav{margin-bottom:-16px}.link{padding:9px 11px}aside{padding:0}.trip{padding:9px 11px}#choices{margin:12px 0;gap:7px}.route{font-size:12px}.note{font-size:13px}figure>svg{max-height:none}}
+@media(max-width:925px){main{display:flex;flex-direction:column;align-items:stretch}nav{margin:0 0 -16px}.scale{letter-spacing:0;font-size:12px}#choices{grid-template-columns:1fr 1fr}.title{margin-top:6px}.total{justify-content:flex-start;gap:18px}.logo{width:38px}.banner{gap:10px}.toggle button{padding:7px 11px;font-size:14px}header{padding:18px 0}.foot{gap:8px}.actions{gap:7px}figcaption{padding:10px 14px}}
+@media(max-width:670px){header{flex-wrap:wrap;gap:14px}.actions{width:100%}.link{flex:1;justify-content:center;padding:7px 6px;font-size:13px}.scale{display:none}.toggle{width:100%;justify-content:space-between}.toggle button{padding:7px 10px}.line,.line span:last-child{font-size:14px}.route{font-size:11.5px;line-height:1.7;word-break:keep-all}.foot span{display:block}#choices{gap:7px}.trip{padding:10px 8px 10px 11px}.title{font-size:12px}h2{font-size:18px}.total{justify-content:space-between;gap:8px}.total b{font-size:14px}.note{font-size:13px}figcaption{font-size:12px}.foot{display:block;line-height:1.9}nav{padding:12px 0}figure{border-radius:7px}}
+@media(max-width:360px){#choices{grid-template-columns:1fr}.toggle button{padding:6px 7px}}
+@media(prefers-reduced-motion:reduce){*{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<div class="banner">
+<svg class="logo" viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true">
+<path d="M3 44V19L12 6H24L33 19V44H3ZM3 19H33M33 24H56V44H33M3 31H33M14 44V31H22V44M40 30H49M40 36H49"/>
+<path d="M3 52H19L24 49H34L39 52H56" opacity=".75"/></svg>
+<div><small class="eyebrow">TIDEWORKS &nbsp; / &nbsp; PVE</small><h1>白汐 · 双翼工坊</h1></div>
+</div>
+<div class="actions">
+<a class="link" download="Tideworks.arkwork" href="data:application/octet-stream;base64,@@Tideworks.arkwork@@"><svg viewBox="0 0 24 24"><path d="M5 3H16L21 8V21H3V3ZM8 3V9H15V3M8 21V14H16V21"/></svg>下载可编辑工程</a>
+<a class="link save" download="Tideworks.json" href="data:application/json;base64,@@Tideworks.json@@"><svg viewBox="0 0 24 24"><path d="M12 2V15M6 10L12 16L18 10M3 16V21H21V16"/></svg>模板锤 JSON</a>
+</div>
+</header>
+<main>
+<nav aria-label="预览视角">
+<div class="toggle"><button aria-pressed="true">一层动线</button><button>二层平面</button><button>整栋外观</button><button>夜景</button></div>
+<div class="scale">9 × 7 格　·　泰克与温室　·　275 件</div>
+</nav>
+<figure>
+<svg viewBox="160 72 1150 865" xmlns="http://www.w3.org/2000/svg" id="plan" role="img" aria-label="一层动线">
+<image id="bg" width="1470" height="1010"/>
+<g id="trace"></g></svg>
+<figcaption id="caption" aria-live="polite"></figcaption>
+</figure>
+<aside id="below">
+<div class="title"><h2>一层怎么走</h2><span>选一条路线看平面图</span></div>
+<div id="choices"></div>
+<div class="total"><strong>四条路线各走一次</strong><b id="diff"></b></div>
+<p class="note">24 种设备摆法，每种搭配 6 种柜子分工。定稿将铁匠台挪近机床，三个柜子从左到右依次放成品、原料和装备。四条路线合计比初稿少走 13.05 米。</p>
+</aside>
+<aside id="other" hidden><h2 id="captionName"></h2><div class="explanation" id="details"></div><button class="back">← 回到一层动线</button></aside>
+</main>
+<footer>
+<div class="foot"><span>工坊离线检查　·　模拟平地 63 / 63 块地基命中　·　55 批排完　·　静态相交 0 对</span><span>未进行游戏测试，实际落点与服务器规则会影响施工。</span></div>
+<details><summary>距离与检查条件</summary>
+<p>每个地基按 3 米见方计算。门扇设为打开，在宽 1.2 米、高 2.1 米的净空下，沿 15 厘米网格寻找通往设备正面的路线。图中数字表示依次经过的操作位置，短段来回可能重合。路线长度按横向、纵向步数相加。玩家可斜走，实际交互距离会改变结果。</p>
+<p>工坊据本机 DevKit 数据检查吸附点、结构支撑和碰撞。12 件设备按地面摆放，高度参考了示例库的同类记录。在 576 份含 100 至 500 件构件的 PvE 模板中，22 份配有机床，其中 21 份也放了铁匠台。6 根基础柱直连地基，2 根上层柱由下方结构支撑。离线检查不包含实际关卡、门扇开合过程、供电范围、坐骑通行和服务器限制。</p>
+<p>用原版方舟建筑工坊的「导入」打开 .arkwork，可按 10 个分组继续编辑。JSON 只含模板锤数据。图中所用底图均来自这份定稿的工坊截图，下载文件后自行编辑不会改变这里的图片和路线。</p></details>
+</footer>
+<script>
+const data=@@DATA@@
+const pictures=['@@Floor.png@@','@@Upper.png@@','@@Preview.png@@','@@Night.png@@']
+const $=id=>document.getElementById(id), tabs=Array.from(document.querySelectorAll('.toggle button'))
+const stops={原料:'原料柜',成品:'成品柜',装备:'装备柜',右门外:'右门外'}
+const title=s=>stops[s]||s
+const m=cm=>(cm/100).toFixed(2)
+const pt=(q,f=0)=>q.map((u,i)=>Number((data.cams[f].origin[i]+data.cams[f].scale*u).toFixed(2)))
+const marker=(x,y,n)=>'<g transform="translate('+x+' '+y+')"><circle r="19" stroke="#0d202d" stroke-width="4" fill="#ffd18a"/><text y="1" text-anchor="middle" dominant-baseline="central" class="num">'+n+'</text></g>'
+const label=(p,text,active=true)=>{
+ const [x,y]=p,w=text.length*23+24
+ return '<g transform="translate('+x+' '+y+')" opacity="'+(active?1:.82)+'"><rect x="'+(-w/2)+'" y="-21" width="'+w+'" height="42" rx="6" fill="#0d202d" stroke="'+(active?'#74e8da':'#638594')+'" stroke-width="2"/><text text-anchor="middle" dominant-baseline="central" class="label">'+text+'</text></g>'
+}
+let selected=1
+const notes=['从右门带回食物和资源。冰箱靠侧墙，原料柜在后排中央。','原料柜在后排中央。先到铁匠台和机床，再把成品放入靠加工区的柜子。','取装备再拿低温舱，从同一个门离开。人不用绕到加工区。','从冰箱取材料，走到化学实验桌。旁边的柜子存放成品。']
+const buttons=data.routes.map((r,k)=>{
+ const b=document.createElement('button')
+ b.className='trip';b.innerHTML='<span class="line"><span>'+r.name+'</span><span>'+m(r.cm)+' m</span></span><span class="route">'+r.stops.map(title).map(n=>'<span>'+n+'</span>').join(' → ')+'</span>'
+ b.onclick=()=>show(k);$('choices').append(b);return b
+})
+function show(k){
+ selected=k
+ const r=data.routes[k]
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))
+ let lines='',pins='',labels=''
+ const nodes=new Set()
+ r.legs.forEach((leg,i)=>{
+  const seq=leg.path.map(p=>pt(p)),s=seq.map(v=>v.join(',')).join(' ')
+  lines+='<polyline points="'+s+'" stroke="#0d202d" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/><polyline points="'+s+'" stroke="#74e8da" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+  for(const [ix,num] of [[0,i+1],[seq.length-1,i+2]]){
+   const p=seq[ix],key=p.join(',')
+   if(!nodes.has(key))pins+=marker(p[0],p[1],num)
+   nodes.add(key)
+  }
+ })
+ for(const [name,loc] of data.devices){
+  if(loc.z>200)continue
+  const at=pt([loc.x,loc.y])
+  const is=r.stops.includes(name)
+  if(name==='泰克发电机'||name==='冰箱'||name==='低温冰箱')at[0]+=31
+  if(name==='铁匠台')at[0]-=18
+  labels+=label(at,name==='泰克发电机'?'发电机':name==='化学实验桌'?'化学桌':title(name),is)
+ }
+ labels+=label(pt([-900,746]),'加工入口',false)+label(pt([600,735]),'卸货入口',r.stops.includes('右门外'))
+ $('trace').innerHTML='<rect width="1470" height="1010" fill="#0d202d" opacity=".23"/>'+lines+labels+pins
+ $('caption').innerHTML='<strong>'+r.name+'　'+m(r.cm)+' 米</strong>'+notes[k]
+ $('plan').setAttribute('aria-label',r.name+'路线，'+r.stops.map(title).join('，'))
+}
+const pages=[null,
+ ['起居室与露台','两格宽的外梯通向二层，左侧起居，右侧留空。',[['3 × 3 格卧室','双层床和简易床之间留出通道，床边的保险柜放随身装备。两扇门分别通往外廊和露台。'],['露台与采光','中间两块温室天花板向一层引光。右侧用七块染色天花板拼出 H，作为预留区标识。能否停放坐骑取决于体型。']]],
+ ['白汐 · 双翼工坊','从模板数据直接渲染，所有部件都能在工坊里单独选择。',[['两边进货，中间上楼','开间 9 格，进深 7 格。左门靠铁匠台和机床，右门靠冷藏区与储物柜。中间的外梯让上下楼的人避开设备区。'],['泰克框架与玻璃顶','263 件结构都匹配到吸附点，另外 12 件是设备与床。45 件温室构件保留原材质。']]],
+ ['夜间辨识','夜景采用工坊的泰克发光和玻璃近似渲染。',[['从外廊找入口','发光立柱标出檐廊边沿。两扇一层入口分列楼梯两侧，二层起居室从正面和平台都能进。'],['工坊效果','夜景用于比较亮暗与轮廓。实际服务器的染色、供电和光照可能不同。']]]]
+function openView(f){
+ tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===f)))
+ $('bg').setAttribute('href','data:image/png;base64,'+pictures[f])
+ $('plan').setAttribute('viewBox',f<2?'160 72 1150 865':'45 70 1380 950')
+ $('below').hidden=f!==0;$('other').hidden=f===0
+ if(!f)return show(selected)
+ const [h,desc,sections]=pages[f]
+ $('captionName').textContent=h;$('caption').textContent=desc;$('plan').setAttribute('aria-label',desc)
+ $('details').innerHTML=sections.map(([a,b])=>'<h3>'+a+'</h3><p>'+b+'</p>').join('')
+ $('trace').innerHTML=f===1?data.devices.filter(([n,p])=>p.z>200).map(([n,p])=>label(pt([p.x,p.y],1),n)).join('')+label(pt([600,270],1),'露台预留区')+label(pt([-150,510],1),'外梯'):''
+}
+tabs.forEach((b,i)=>b.onclick=()=>openView(i))
+document.querySelector('.back').onclick=()=>{openView(0);tabs[0].focus()}
+$('diff').textContent=m(data.start)+' → '+m(data.end)+' m'
+openView(0)
+</script>
+</body></html>

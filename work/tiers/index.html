@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lookout base Pve · 多材质预览 | 方舟建筑工坊</title>
+<style>/*CSS*/</style></head><body>
+<header>
+ <div class="brand"><svg viewBox="0 0 42 42" width="35" height="35" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 30 21 40 39 30 21 20Z" fill="#1c595b"/><path d="M3 21 21 31 39 21 21 11Z" fill="#163c45"/><path d="M3 12 21 22 39 12 21 2Z" fill="currentColor"/></svg><b>ARK <span>Architect</span></b><i></i>多材质预览</div>
+ <div class="topActions"><button id="edit" title="在独立的工坊窗口编辑当前副本，不会写入主程序草稿" aria-label="在工坊编辑"><i data-icon="square-pen"></i><span id="editLabel">在工坊编辑</span></button><button id="fleet" aria-label="施工版本库" title="查看全库六种材质的施工版本"><i data-icon="box"></i><span>施工版</span></button><button id="browse"><i data-icon="library-big"></i><span>示例库</span></button><button id="import"><i data-icon="folder-input"></i><span>导入模板</span></button></div>
+</header>
+<main>
+ <section class="viewer">
+  <div class="controls">
+   <div class="segment" id="mode"><button data-show="source">原搭配</button><button data-show="split" class="on"><i data-icon="columns-2"></i>对照</button><button data-show="target">换材后</button></div>
+   <div class="lights segment"><button data-preset="studio" class="on"><i data-icon="box"></i><span>展厅</span></button><button data-preset="day"><i data-icon="sun-medium"></i><span>日光</span></button><button data-preset="night"><i data-icon="moon-star"></i><span>夜景</span></button></div>
+   <button id="reset" aria-label="重置视角" title="重置视角"><i data-icon="rotate-ccw"></i><span>重置视角</span></button>
+   <button id="expand" aria-label="收起侧栏" title="收起侧栏"><i data-icon="maximize"></i></button>
+  </div>
+  <div id="scene" data-mode="split">
+   <div id="under" class="plate"><canvas id="before" tabindex="0" aria-label="原搭配三维视图"></canvas></div>
+   <div id="over" class="plate"><canvas id="after" aria-label="换材后的三维视图"></canvas></div>
+   <div id="divider" role="slider" tabindex="0" aria-label="对照分界线，左右拖动" aria-valuemin="0" aria-valuemax="100" aria-valuenow="46"><span><i data-icon="chevrons-left-right"></i></span></div>
+   <div class="sideLabel left"><i></i>原搭配 <b id="beforeLabel">石制</b></div>
+   <div class="sideLabel right"><i></i>换材后 <b id="afterLabel">泰克</b></div>
+   <div class="viewNav"><button id="iso" class="on">透视</button><button id="back">反向</button><button id="front">正面</button><button id="top">俯视</button><button id="grid" title="地面网格" aria-label="地面网格"><i data-icon="grid-3x3"></i></button></div>
+   <div id="picked" hidden><span></span><button id="dismiss" aria-label="取消选中"><i data-icon="x"></i></button></div>
+   <div id="pairTools" hidden><div id="pairOrder"></div><div id="boxKey"><span>已建碰撞体</span><span>待放检测盒</span><span>相交盒</span></div><div class="pairActions"><button id="pairReverse">交换先后</button><button id="pairIsolate">查看整栋</button><button id="pairBack">返回复核</button></div></div>
+   <div id="message" role="status" hidden></div>
+  </div>
+  <footer><span><i data-icon="mouse-pointer-2"></i>拖动旋转　右键平移　滚轮缩放　点选构件</span><span>拖动中线对照 · 按住空格看原搭配</span></footer>
+ </section>
+ <aside>
+  <div id="scroll">
+   <div class="project">
+    <div class="source"><a id="link" target="_blank" rel="noopener noreferrer"></a><span id="by"></span></div>
+    <h1 id="name"></h1>
+    <div id="summary"></div>
+    <button id="photo" title="放大作者配图"><img alt="原作配图"><span><i data-icon="image"></i>原作配图</span><i data-icon="expand"></i></button>
+   </div>
+   <section class="rule">
+    <div class="scope"><h2>整栋换材</h2><label for="scope">范围</label><select id="scope" aria-label="选择要替换的原材质"></select></div>
+    <div id="palette" role="group" aria-label="选择目标材质"><button id="compareAll"><i data-icon="layout-grid"></i>看全套</button></div>
+    <div class="numbers"><span><span id="changeTitle">将替换</span><b id="changes"></b></span><span class="locked"><i data-icon="lock-keyhole"></i>保留温室 <b id="green"></b></span></div>
+    <div class="bar"><div id="bar"></div><div id="locked"></div></div>
+    <p id="protection" aria-live="polite"></p>
+    <p id="warnings" hidden></p>
+    <button id="choose"><i data-icon="list-filter"></i><span id="chooseText"></span><i data-icon="chevron-right"></i></button>
+   </section>
+   <section class="inventory">
+    <div class="scope"><h2 id="mixTitle"></h2><strong id="coverage"></strong></div>
+    <p id="mixInfo"></p>
+    <details id="kept"><summary id="keptSummary"></summary><p id="keptList"></p></details>
+    <button id="uniform"></button>
+   </section>
+   <button id="fleetHint" hidden></button>
+   <button id="diff" hidden><i data-icon="scan-search"></i><span id="diffLabel"></span><i data-icon="chevron-right"></i></button>
+   <button id="audit"><i data-icon="scan-search"></i>查看换材前后检查结果<i data-icon="chevron-right"></i></button>
+  </div>
+  <div class="actions">
+   <button id="save"><i data-icon="download"></i><span id="saveLabel">导出泰克副本</span></button>
+   <button id="zip" title="按当前范围导出所有可用材质"><i data-icon="package"></i><span id="packLabel">打包全套</span></button>
+   <small>模板锤 JSON · 基础建筑<button id="raw"><i data-icon="file-down"></i>导出原搭配</button></small>
+  </div>
+ </aside>
+</main>
+<input id="local" type="file" accept=".json,.txt,.arkwork" hidden>
+<dialog id="popup"><div class="heading"><h2 id="dialogName"></h2><button id="close" aria-label="关闭"><i data-icon="x"></i></button></div><div id="content"></div></dialog>
+<div id="loading"><b>方舟建筑工坊</b><span>正在载入本机模型与贴图…</span></div>
+<script>window.onerror=function(m){const o=document.getElementById('loading');if(o)o.lastElementChild.textContent=String(m)+' · 请使用开启硬件加速的桌面版 Edge 或 Chrome'}</script>
+@@ASSETS@@
+<script>/*APP*/</script>
+</body></html>
