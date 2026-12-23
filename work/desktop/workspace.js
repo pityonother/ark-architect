@@ -111,7 +111,7 @@ export function attachWorkspace(api,editor){
  }
  function open(){
   tab=scope;page=0
-  modal.innerHTML='<header><div><strong id="deskTitle">本机工作区</strong><small>ARK Architect　/　2.0.1</small></div><span class="spacer"></span>'+
+  modal.innerHTML='<header><div><strong id="deskTitle">本机工作区</strong><small>ARK Architect　/　2.0.2</small></div><span class="spacer"></span>'+
    link('deskClose','',X,'quiet')+'</header>'+
    '<div class="desk-main"><section><div class="desk-current"><div>'+icon(Layers)+'<b>'+esc(editor.project().name||'未命名建筑')+'</b>'+
    '<span>'+editor.project().entries.length+' 件</span></div>'+link('deskSave','留存版本',Save,'primary')+'</div>'+

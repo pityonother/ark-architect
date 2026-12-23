@@ -8,7 +8,7 @@ const write=(name,s)=>fs.writeFileSync(path.join(out,name),s)
 const csp="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'"
 const html=read('src/index.html').split('@@WIKILY@@')[0]
  .replace('<head>','<head><meta http-equiv="Content-Security-Policy" content="'+csp+'"><link rel="icon" href="data:,">')
- .replace('content="1.0.1"','content="2.0.1"')
+ .replace('content="1.0.1"','content="2.0.2"')
  .replace('<style>/*STYLE*/</style>','<link rel="stylesheet" href="styles.css">')
  .replace('<button id="guide"','<button id="workspace" class="desk-button" title="本机工作区、历史版本和分享"><i data-ico="FolderOpen"></i>工作区</button><button id="guide"')
  .replace('<div id="loading">正在载入本地建筑数据…</div>','<div id="loading"><b>ARK Architect</b><span>正在打开本机工作区…</span></div>')

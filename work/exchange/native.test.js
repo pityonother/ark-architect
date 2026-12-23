@@ -12,6 +12,49 @@ const gtp = join(dir, 'GTP HQ 3.0 Functional and Efficient.template');
 const reference = new URL('../template-452-building-0.json', import.meta.url);
 const noGtp = !existsSync(gtp);
 
+// One synthetic entry. The three array slots are in the order observed
+// in UE 5.8.3. No user template or game asset is needed by these tests.
+function skinFixture({floats = [0, 0], names = [], strings = [], count = floats.length} = {}) {
+  const i32 = n => { const b = Buffer.alloc(4); b.writeInt32LE(n); return b; };
+  const f32 = n => { const b = Buffer.alloc(4); b.writeFloatLE(n); return b; };
+  const text = s => Buffer.concat([i32(-1-s.length), Buffer.from(s+'\0', 'utf16le')]);
+  const list = a => Buffer.concat([i32(a.length), ...a.map(text)]);
+  const raw = Buffer.concat([
+    i32(1), text('Editor'), text('Sample'), i32(0), i32(0), i32(0),
+    list(['/Game/Tests/Piece.Piece_C', '/Game/Tests/Skin.Skin_C']), i32(1),
+    Buffer.from([0,0,1,0]), Buffer.alloc(48), i32(0), text('None'),
+    i32(12), i32(0), i32(3), i32(count), ...floats.map(f32), list(names), list(strings),
+    i32(2), i32(47), i32(3), text('Storage'), text('tail'),
+  ]);
+  // Use only literal bytes and escapes, independent of the game's zero-run encoder.
+  const packed = Buffer.from([...raw].flatMap(b => b < 240 ? [b] : [240, b]));
+  return Buffer.concat([i32(1), i32(packed.length), deflateSync(packed)]);
+}
+
+test('native skin arrays include zero values, floats, names and strings without shifting later fields', () => {
+  for (const spec of [
+    {floats:[0, 0], names:[], strings:[]},
+    {floats:[0.1, -1.25, 0, 3.75], names:['A', '标记'], strings:['', '次', 'note']},
+    {floats:[], names:['N1', 'N2'], strings:[]},
+  ]) {
+    const [e] = parseBinary(skinFixture(spec)).entries;
+    assert.deepEqual(e.skinData, {floatParams:spec.floats.map(Math.fround), nameParams:spec.names,
+      stringParams:spec.strings, objectParams:[]});
+    assert.equal(e.skinVariant, 3);
+    assert.equal(e.skinId, 12);
+    assert.deepEqual(e.colors, [47,3]);
+    assert.equal(e.containerName, 'Storage');
+    assert.equal(e.miscEntryData, 'tail');
+  }
+});
+
+test('native skin data rejects unsafe lengths and non-finite values', () => {
+  for (const count of [-1,4097]) assert.throws(() => parseBinary(skinFixture({count})), /列表长度/);
+  for (const value of [NaN, Infinity, -Infinity]) {
+    assert.throws(() => parseBinary(skinFixture({floats:[value]})), /非有限/);
+  }
+});
+
 test('read-only GTP HQ import reproduces the 1,987-piece Wikily 452/0 JSON byte for byte',
   {skip:noGtp || !existsSync(reference)}, () => {
     const original = readFileSync(gtp);

@@ -77,6 +77,11 @@ export function parseBinary(bytes) {
   const int = () => view.getInt32(take(4), true);
   const short = () => view.getInt16(take(2), true);
   const number = () => view.getFloat64(take(8), true);
+  function skinFloat() {
+    const n = view.getFloat32(take(4), true);
+    requireFormat(Number.isFinite(n), '皮肤参数含非有限数值');
+    return n;
+  }
   function array(read, max) {
     const count = int();
     requireFormat(count >= 0 && count <= max, '列表长度异常或包含不支持的扩展参数');
@@ -120,9 +125,11 @@ export function parseBinary(bytes) {
     e.skinId = view.getUint32(take(4), true);
     requireFormat(int() === 0, '含未验证的高位皮肤数据');
     e.skinVariant = int();
-    // In all matched samples these two words are zero. Non-empty extension
-    // payloads need their own matched binary/JSON pair before being accepted.
-    requireFormat(int() === 0 && int() === 0, '含未验证的皮肤参数');
+    // UE 5.8.3 PrimalStructureTemplate serializes Float, Name, String, in
+    // that order. Paired native samples include a skinned door in #212.
+    // Object references aren't a fourth array in this v1 on-disk layout.
+    e.skinData.floatParams = array(skinFloat, 4096);
+    e.skinData.nameParams = array(string, 4096);
     e.skinData.stringParams = array(string, 4096);
     e.colors = array(int, 256);
     e.containerName = string();
