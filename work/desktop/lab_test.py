@@ -52,6 +52,7 @@ def test_lab(page,folder):
     open_lab()
     assert not p.locator('#labLedge').is_checked()
     assert '2,148 / 2,148' in p.locator('#labProof').inner_text()
+    assert '1,947 / 1,947' in p.locator('#labProof').inner_text()
     assert '0 / 1,947' in p.locator('#labProof').inner_text()
     assert p.locator('#labPhotos').is_visible()
     hit('#labPhotos')

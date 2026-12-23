@@ -67,6 +67,7 @@ internal sealed partial class MainWindow : Window, IDisposable
 {
     private const string Origin="https://editor.ark-architect.test";
     private const string EntryPoint=Origin+"/index.html";
+    private static readonly string BuildVersion=typeof(Program).Assembly.GetName().Version!.ToString(3);
     private readonly WebView2 surface = new();
     private readonly Options options;
     private readonly Catalog catalog;
@@ -89,7 +90,7 @@ internal sealed partial class MainWindow : Window, IDisposable
             config.GetProperty("indexSha256").GetString()??throw new InvalidDataException("资源索引未签名。"));
         workspace=new Workspace(opts.Workspace);
         initial=opts.InitialFile;
-        Title="ARK Architect   ·   方舟建筑工坊    2.1";
+        Title="ARK Architect   ·   方舟建筑工坊    "+BuildVersion;
         Background=new SolidColorBrush(Color.FromRgb(16,25,35));
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Width=Math.Min(SystemParameters.WorkArea.Width*.94,1740);
@@ -158,7 +159,7 @@ internal sealed partial class MainWindow : Window, IDisposable
             web.PermissionRequested+=(_,e)=>{e.State=CoreWebView2PermissionState.Deny;};
             web.DownloadStarting+=Download;
             web.DocumentTitleChanged+=(_,_)=>{
-                if(Trusted(web.Source))Title=web.DocumentTitle+"    ·    2.0";
+                if(Trusted(web.Source))Title=web.DocumentTitle+"    ·    "+BuildVersion;
             };
             web.NavigationCompleted+=async (_,e)=>{
                 if(!e.IsSuccess&&e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)

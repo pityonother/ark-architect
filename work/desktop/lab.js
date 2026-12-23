@@ -23,7 +23,7 @@ export function attachLab(api,editor){
  trigger.title='打开精选建筑，使用本机 DevKit 5.8 验证模板锤'
  modal.id='lab';modal.setAttribute('aria-labelledby','labHeading')
  document.body.appendChild(modal)
- let catalog,run,plan,source,kind,seq=0,task,activeTab='works',pending=false,selection=[]
+ let catalog,run,plan,source,kind,models,seq=0,task,activeTab='works',pending=false,selection=[]
  const tip=(msg,warn=false)=>{
   const el=q('labMsg')
   if(!modal.open||!el)return toast(msg)
@@ -111,7 +111,8 @@ export function attachLab(api,editor){
    pieces+'<div class="labStats">'+pair('原生读回与上传',exact?'逐件一致':'请查差异')+
    pair('最大位置偏差',r.built?(r.maxPosition?.toFixed(4)??'—')+' cm':'未测')+
    (snap?.snapped&&snap.displacement!=null?pair('次锤横移 '+count(snap.lateralTrial)+' cm 后吸附','原点偏差 '+snap.displacement.toFixed(3)+' cm'):'')+
-   (r.skins?pair('实体皮肤类匹配',count(skin)+' / '+count(r.skins)):'')+
+   (models?.total?pair('工坊本机外观模型',count(models.resolved)+' / '+count(models.total)):'')+
+   (r.skins?pair('DevKit 实体皮肤类匹配',count(skin)+' / '+count(r.skins)):'')+
    (painted?pair('指定染色记录匹配',count(painted-r.paintDifferences.length)+' / '+count(painted)):'')+
    (r.flipDifferences.length?pair('翻转不一致',count(r.flipDifferences.length)):'')+
    (r.variantDifferences?.length?pair('结构变体不一致',count(r.variantDifferences.length)):'')+'</div>'+
@@ -207,6 +208,7 @@ export function attachLab(api,editor){
   const [s,list]=await Promise.all([prepareJob(source),catalog||send('collection')])
   if(!modal.open||seq!==current)return
   plan=s;catalog=list
+  models=project().entries.some(e=>e.skin&&e.skin!=='None')?editor.skins?.lib?.summary(project().entries):null
   kind=Object.keys(catalog?.list??{}).find(k=>catalog.list[k].fingerprint===s.fingerprint)
   works();makePanel();status();await poll()
  }
