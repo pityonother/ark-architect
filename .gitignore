@@ -27,7 +27,10 @@
 !/work/tiers/Steampunk-212.html
 !/work/skins/**/*.html
 !/work/skins/**/*.ps1
+!/work/skins/Refresh.cmd
+!/work/skins/Archive.cmd
 !/work/requirements*.txt
+/local-data/
 # No local packs, outputs, community downloads, credentials or vendor sources.
 **/node_modules/
 **/bin/

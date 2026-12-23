@@ -4,7 +4,7 @@ import json,sys,os
 here=Path(__file__).resolve().parent
 out=here/'output'/'playwright'
 out.mkdir(parents=True,exist_ok=True)
-url=(here.parent/'outputs'/'ARK-Architect.html').as_uri()
+url=Path(os.environ.get('ARK_TEST_HTML',here.parent/'outputs'/'ARK-Architect.html')).resolve().as_uri()
 def start(pw,width=1560,height=942):
  b=pw.chromium.launch(channel='chrome',headless=True,args=['--enable-webgl','--use-angle=d3d11','--enable-unsafe-swiftshader'])
  p=b.new_page(viewport={'width':width,'height':height},accept_downloads=True)

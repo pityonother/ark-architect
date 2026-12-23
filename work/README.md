@@ -1,5 +1,7 @@
 # ARK Architect 方舟建筑工坊
 
+最新版见 [皮肤与装饰箱](../docs/skin-studio.md) 和 [本机数据恢复](../docs/versions.md)。主编辑器按 K 打开本机皮肤库。程序运行、资源刷新和源码开发使用不同的依赖。
+
 这份代码配合本机 Windows 版 ASA DevKit 101.4.350.866339 使用。日常直接用 Edge 或 Chrome 打开交付的 ARK-Architect.html。文件包含本机模型的简化预览、原始 UV 和部分网格的第二套 UV、材质实例参数、压缩贴图、构件库、吸附记录、示例和参考图。无需安装服务，编辑、草稿和导出均在本地进行。模型缓存与参考图用于本机对照。
 
 ## 六材质施工版
@@ -58,7 +60,7 @@
 
 ## 开发与构建
 
-源码压缩包保留源代码、测试、五份模板 JSON 和四张参考图。预览二进制可从本机已有 DevKit 重建。使用 Node.js 24 和 Python 3.13，Python 需要 numpy、Pillow（带 WebP 支持）、scipy、shapely 2、pefile 和 capstone，浏览器测试另需 playwright 和本机 Chrome / Edge。解压后在 work 目录运行，先安装当前目录及 mesh 子目录中锁定的依赖。包内默认路径为 C 盘 ADK101。
+早期本机源码压缩包随附五份模板 JSON 和四张参考图。私有 Git 仓库只存源码和说明，构建前请恢复相应版本的本机构建输入。预览二进制可从本机已有 DevKit 重建。使用 Node.js 24 和 Python 3.13，Python 需要 numpy、Pillow（带 WebP 支持）、scipy、shapely 2、pefile 和 capstone，浏览器测试另需 playwright 和本机 Chrome / Edge。解压后在 work 目录运行，先安装当前目录及 mesh 子目录中锁定的依赖。包内默认路径为 C 盘 ADK101。
 
 ```powershell
 npm.cmd ci --prefix .
@@ -86,7 +88,8 @@ python -B terrain/foliage.py
 python -B terrain/clearing.py
 node terrain/study.mjs
 node terrain/examples.mjs
-node build.cjs
+# 第一次准备皮肤库用下一行。已有完整本机目录时可以直接执行 node build.cjs
+python -B skins/rebuild.py --browser-test --install
 node --test terrain/terrain.test.mjs
 node --test exchange/exchange.test.js exchange/native.test.js order/order.test.mjs collision/collision.test.mjs paint/paint.test.mjs support/tests.mjs
 node order/study.mjs

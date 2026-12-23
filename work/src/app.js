@@ -1,4 +1,9 @@
-import {baseEntry,baseTemplate} from '../exchange/base.js'
+import {baseEntry,baseTemplate,hasSkin} from '../exchange/base.js'
+import {Studio} from '../skins/studio.js'
+import {Appearances} from '../skins/render.js'
+import {boxTag} from '../skins/library.js'
+import {garden,gardenName} from '../skins/garden.js'
+import {surfacePose,offsetLabel} from '../skins/placement.js'
 import {makeCatalog,available,defaultSource,unify,unifiedTier,plansFor,upgrade,verifyUpgrade,serialize,suffix,archive,tiers as materialTiers,ALL,isProtected} from '../tiers/convert.js'
 import {matchedPlan,labelFor,describePlan,versioned,versionPack} from '../tiers/fleet_export.js'
 import {createGallery} from '../wikily/gallery.js'
@@ -68,7 +73,8 @@ function toast(s){txt('toast',s);clearTimeout(timer);timer=setTimeout(()=>txt('t
 const num=n=>+n.toFixed(3)
 const materialSeed=$('materialSeed')?JSON.parse(strFromU8(decode('materialSeed'))):null
 const browsing=new URLSearchParams(location.search).get('library')==='1'
-const storageKey=browsing?'ark-architect:library-draft:1':'ark-architect:local:1'
+const showroom=!!data.skinStats&&new URLSearchParams(location.search).get('showroom')==='1'
+const storageKey=showroom?'ark-architect:showroom:1':browsing?'ark-architect:library-draft:1':'ark-architect:local:1'
 const ruleStats=summarizeRules(catalog)
 let t,ref=-1,locked=new Set(),selected=new Set(),history=[],future=[],tool='pick',panel='properties',brush=paths.find(p=>db[p].tag==='Floor_Square'&&materialTier(p)==='泰克'),brushAngle=0
 let hovering=-1,cycle=0,prevHit=-1,placement=null,lastEv,report=null,revision=0,showSnaps=false,byItem=false,stash=null
@@ -76,8 +82,104 @@ let analysis=null,phase=null,trace=false,wire=[],clock=null,running=null
 const E=()=>t.entries, head=()=>[...selected][0],editable=()=>[...selected].filter(i=>!locked.has(i)),jumps=()=>t.snapOverrides||[]
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
 const clone=t=>parseTemplate(stringifyTemplate(t))
+let skinBrush=null
+let boxMode='surface',boxOffset=0,overBox=false,lastPlaced=-1
+const skins=data.skinStats?new Appearances(view):null
+if(skins)view.appearances=skins
+$('skinOpen').hidden=!skins
+if(!skins)$('skinOpen').style.display='none'
+const isBox=p=>boxTag(db[p]?.tag)
+const activeBox=()=>tool==='build'&&isBox(brush)
+const withLooks=template=>skins&&template.entries.some(e=>e.skin&&e.skin!=='None'&&!isProtected(e.structure,db[e.structure]))
+const skinStudio=skins?new Studio(skins,{
+ toast,
+ selection:()=>editable().map(i=>E()[i]),
+ start:a=>{
+  const host=skins.lib.paths(a)
+  const path=host.find(p=>p===E()[head()]?.structure)||host.find(p=>tierName(p)===$('tier').value&&meshes[p])||host.find(p=>meshes[p])||host[0]
+  if(!path)return toast('该皮肤缺少适配构件')
+  skins.enabled=true;selectPath(path,a);$('world').focus()
+  toast(a.decor?'已匹配'+label(path)+' · 在画面中单击摆放':'已匹配'+label(path)+' · 指向吸附点放置')
+ },
+ apply:a=>{
+  const lib=skins.lib,ids=editable().filter(i=>lib.can(a,E()[i])||a.decor&&lib.box(E()[i]))
+  if(!ids.length)return toast('所选构件没有匹配的可编辑对象')
+  skins.enabled=true
+  edit(()=>{for(const i of ids)E()[i]=lib.apply(E()[i],a,true)})
+  rebuild();renderPanel()
+  toast('已应用 '+ids.length+' 件'+(selected.size>ids.length?' · 已跳过 '+(selected.size-ids.length)+' 件':'')+' · 保留原位置和旋转')
+ }
+}):null
+function brushEntry(loc,rot){
+ const e=makeEntry(brush,loc,rot)
+ return tool==='build'&&skinBrush?skins.lib.apply(e,skinBrush):e
+}
+function selectSame(e){
+ if(!db[e.structure])return toast('此构件未收录，可以平移复制')
+ selectPath(e.structure,skins?.lib.resolve(e))
+}
+function placementControls(){
+ const a=skinBrush,lib=skins.lib,s=a&&lib.sets[a.s],name=a?lib.meta(a.group).name:label(brush)
+ const preview=a?skins.thumbs.get(a.id):view.thumb(brush)
+ const box=isBox(brush)
+ html('info',block('正在放置','<div class="skBrush">'+(preview?'<img alt="" src="'+preview+'">':'<span>3D</span>')+'<div><b title="'+esc(name)+'">'+esc(name)+'</b><small>'+esc(label(brush))+'</small></div></div>'+
+ (s?kv('模组',s.pack)+kv('皮肤变体',s.title+' · '+(a.n?'V'+a.n:'默认')):'')+
+ btn('skChange','继续挑选外观 · K','whole')+
+ (a&&a.group.family.length>1?row(btn('skPrev','上个变体')+btn('skNext','下个变体')):'')+
+ (box?'<div class="skFree"><select id="skMode" title="装饰箱放置方式">'+opt('surface','贴合表面 · 地面 / 墙面 / 顶面')+opt('exact','贴合表面 · 跟随细微坡度')+opt('up','落在表面 · 保持直立')+opt('plane','忽略建筑 · 使用水平面 Z')+'</select>'+
+ row('<label>旋转 °<input type="number" id="skAngle" step="15" value="'+num(brushAngle)+'"></label><label>偏移 cm<input type="number" id="skOffset" step="1" value="'+num(boxOffset)+'"></label>')+
+ row(btn('skLeft','−15°')+btn('turn','+90°')+btn('skRight','+15°'))+
+ '<label><input id="skStack" type="checkbox" '+(overBox?'checked':'')+'> 允许在装饰造型表面叠放</label>'+
+ '<p id="skHint">单击连续摆放，R 旋转，Q / E 微调偏移。按住 Shift 时每次调整 10 cm。Esc 返回选择。</p><p>外观由装饰箱承载。施工检查使用箱体的碰撞和支撑信息。</p></div>':
+ row(btn('turn','旋转 90°')+btn('next','下个吸附点'))+note('指向已有构件寻找吸附点，Q / E 切换。'))+
+ btn('fill','矩形铺设 / 阵列','whole')+btn('done','退出放置 · Esc','primary whole')))
+ on('skChange',()=>skinStudio.open(a))
+ if($('skPrev')){
+  const step=d=>{
+   const g=a.group,ls=g.family,n=ls[(ls.indexOf(g)+d+ls.length)%ls.length]
+   skinBrush=n.choices.find(x=>x.tag===a.tag)||n.first
+   if(skinBrush.decor)brush=lib.paths(skinBrush)[0]
+   renderPanel();refreshStatus()
+  }
+  on('skPrev',()=>step(-1));on('skNext',()=>step(1))
+ }
+ if(box){
+  $('skMode').value=boxMode
+  $('skMode').onchange=()=>{boxMode=$('skMode').value}
+  $('skAngle').onchange=()=>adjustBox(($('skAngle').valueAsNumber||0)-brushAngle,0)
+  $('skOffset').onchange=()=>adjustBox(0,($('skOffset').valueAsNumber||0)-boxOffset)
+  $('skStack').onchange=()=>{overBox=$('skStack').checked}
+  on('skLeft',()=>adjustBox(-15,0));on('skRight',()=>adjustBox(15,0))
+ }else on('next',()=>cyclePoint(1))
+ on('turn',turn);on('fill',arrayDialog);on('done',cancelTool)
+}
+function adjustBox(angle,height){
+ brushAngle=num(((brushAngle+angle)%360+360)%360);boxOffset=clamp(num(boxOffset+height),-100000,100000)
+ if($('skAngle')){$('skAngle').value=brushAngle;$('skOffset').value=boxOffset}
+ refreshStatus();if(lastEv)hover(lastEv)
+}
+function showLooks(){
+ skins.enabled=!skins.enabled;rebuild();renderPanel()
+ toast(skins.enabled?'显示已选皮肤':'仅显示底层构件，已保留皮肤数据')
+}
+function entryLooks(ids){
+ if(!skins||!ids.length||ids.every(i=>isProtected(E()[i].structure,db[E()[i].structure])))return ''
+ const e=E()[ids[0]],seen=ids.filter(i=>hasSkin(E()[i])&&!isProtected(E()[i].structure,db[E()[i].structure])).length
+ const a=seen?skins.lib.resolve(e):null
+ return block('皮肤与装饰箱',(a&&ids.length===1?kv('外观',skins.lib.meta(a.group).name)+kv('变体',a.n?'V'+a.n:'默认'):seen?note(ids.length===1?'当前外观缺少匹配的本机模型，保留原始记录。':'其中 '+seen+' 件已有皮肤。'):'')+
+ row(btn('skNew',seen?'更换皮肤':'选择皮肤')+(seen?btn('skClear','移除皮肤'):''))+
+ (seen?btn('skShow',skins.enabled?'查看原建筑与箱体':'恢复显示皮肤','whole'):'')+
+ (a&&a.decor&&ids.length===1?row(btn('skAnother','放置同款 · B')+btn('skPosition','移动至光标')):''))
+}
+function bindLooks(ids){
+ if(!$('skNew'))return
+ on('skNew',()=>skinStudio.open(null,true))
+ if($('skClear'))on('skClear',()=>edit(()=>{for(const i of ids)if(!isProtected(E()[i].structure,db[E()[i].structure]))E()[i]=baseEntry(E()[i])}))
+ if($('skShow'))on('skShow',showLooks)
+ if($('skAnother')){on('skAnother',()=>selectSame(E()[ids[0]]));on('skPosition',moveTool)}
+}
 const terrain=new TerrainDesk(data,()=>({...ui(),t,locked,selected,analysis,panel,choose,setPanel,edit,fit,load,importDialog,rebuild,audit:runAudit,
- replace:other=>{t=baseTemplate(other);selected.clear()},
+ replace:other=>{t=other;selected.clear()},
  downloadLayer:g=>{
   const ids=g.ids.filter(i=>!locked.has(i))
   if(!ids.length)return toast('此组没有未锁定的构件')
@@ -89,11 +191,11 @@ const snapshot=()=>JSON.stringify({arkArchitect:1,templateText:JSON.stringify(t)
 function restore(s){
  let raw=JSON.parse(s)
  if(raw.arkArchitect!==1||!Array.isArray(raw.locked))throw Error('无法打开这份工程')
- t=baseTemplate(parseTemplate(raw.templateText??JSON.stringify(raw.template)));locked=new Set(raw.locked.filter(i=>Number.isInteger(i)&&E()[i]));ref=validRef(raw.ref);selected.clear();terrain.restore(raw.survey)
+ t=parseTemplate(raw.templateText??JSON.stringify(raw.template));locked=new Set(raw.locked.filter(i=>Number.isInteger(i)&&E()[i]));ref=validRef(raw.ref);selected.clear();terrain.restore(raw.survey)
 }
 function saveDraft(){
  if(materialSeed){txt('draft','换材副本 · 请手动存工程');return}
- try{localStorage.setItem(storageKey,snapshot());txt('draft',browsing?'试阅草稿已保存':'草稿已保存')}catch{txt('draft','请手动存工程')}
+ try{localStorage.setItem(storageKey,snapshot());txt('draft',showroom?'样板草稿已保存':browsing?'试阅草稿已保存':'草稿已保存')}catch{txt('draft','请手动存工程')}
 }
 function updateButtons(){
  $('undo').disabled=!history.length;$('redo').disabled=!future.length
@@ -106,7 +208,7 @@ function updateButtons(){
 function refreshStatus(){
  txt('count',E().length+' 件'+(selected.size?' · 已选 '+selected.size:'')+(locked.size?' · 锁定 '+locked.size:''))
  txt('status',tool==='pick'?(hovering>=0&&E()[hovering]?label(E()[hovering].structure)+'  #'+hovering:'选择模式'):tool==='move'?'移动 · 单击确认 / Esc 取消':label(brush)+' · '+brushAngle+'°')
- txt('nav',tool==='pick'?'左拖环绕　右拖平移　滚轮缩放　Shift 多选 / 框选':'Q / E 切换吸附　R 旋转　Esc 退出')
+ txt('nav',activeBox()?'单击放置　R 旋转　Q / E 偏移　Esc 退出':tool==='pick'?'左拖环绕　右拖平移　滚轮缩放　Shift 多选 / 框选':'Q / E 切换吸附　R 旋转　Esc 退出')
  updateButtons()
 }
 function filter(e,i){if(panel==='terrain'&&!terrain.visible(i??E().indexOf(e),e))return false;if(phase!==null&&analysis){const r=analysis.plan.rows[i??E().indexOf(e)];return !!r&&r.phase>=0&&r.phase<=phase}return (+$('slice').value===+$('slice').max||e.loc.z<=+$('slice').value)&&(!is('noRoof')||!/^Roof/.test(db[e.structure]?.tag||''))}
@@ -141,11 +243,11 @@ function travel(a,b){if(!a.length)return;const old=ref,oldName=t.name;b.push(sna
  setTool('pick');refresh();if(switchProject)fit('iso')}
 on('undo',()=>travel(history,future));on('redo',()=>travel(future,history))
 // Only fresh templates are standardized. Restore projects, stages, user-edited
-// copies and history verbatim apart from the base-appearance policy.
+// copies and history with all user-authored cosmetics intact.
 function load(template,i=-1,lock=[],remember=true,survey=null,autoTier=false){
  clearTimeout(timer);txt('toast','')
  if(t&&remember){history.push(snapshot());history=history.slice(-12);future=[]}
- t=baseTemplate(template);ref=i;selected.clear();locked=new Set(lock);panel='properties';showSnaps=false;terrain.restore(survey)
+ t=autoTier?baseTemplate(template):template;ref=i;selected.clear();locked=new Set(lock);panel='properties';showSnaps=false;terrain.restore(survey)
  if(terrain.site&&remember)panel='terrain'
  let changed=null
  if(autoTier){
@@ -164,9 +266,12 @@ function openSample(i){load(clone(examples[i]),i,[],true,null,i<5)}
 function fit(mode='iso',sel){
  const entry=gallery?.lookup(ref),angle=entry?sampleIds.indexOf(Number(entry.w.id))+(entry.w.id==='452'&&entry.f.order===2?1:0):ref
  const dirs=[[1.65,.44,-.66],[-1.6,.56,-.77],[.04,.6,-1.5],[-.69,.58,-1.55],null,[-.47,.24,1]]
- view.frameView(mode,sel,mode==='iso'&&!sel?dirs[angle]:null,ref===5&&!sel?1.16:1.29);refreshStatus()
+ const terrace=showroom&&t.name===gardenName&&!sel
+ const dir=terrace?[.43,.62,1.56]:dirs[angle]
+ view.frameView(mode,sel,mode==='iso'&&!sel?dir:null,terrace?1.1:ref===5&&!sel?1.16:1.29);refreshStatus()
 }
 function setTool(v){
+ if(v!=='build')skinBrush=null
  if(v!=='pick'){resetStage();trace=false;wire=[];if(panel==='plan')panel='properties';if(panel==='terrain'){panel='properties';terrain.isolate=null;terrain.cut=false;terrain.step=null;terrain.draw();rebuild()}}
  tool=v;prevHit=-1;cycle=0;placement=null;hovering=-1;txt('hint','');view.preview([]);$('world').style.cursor=v==='pick'?'default':'crosshair'
  document.querySelectorAll('.card').forEach(b=>b.classList.toggle('on',v==='build'&&b.dataset.path===brush))
@@ -190,7 +295,9 @@ function setPanel(p){
  }
  renderPanel();$('info').scrollTop=0;updateButtons()
 }
-function selectPath(path){
+function selectPath(path,a=null){
+ skinBrush=a;boxOffset=0;lastPlaced=-1
+ if(a&&skins&&!skins.enabled){skins.enabled=true;rebuild()}
  brush=path;brushAngle=0;selected.clear();setTool('build');setPanel('properties')
 }
 html('tier',opt('','全部材质')+tierList.map(x=>opt(x)).join(''))
@@ -209,9 +316,10 @@ function library(){
  for(let b of $('cards').children)if(b.dataset.path){observer.observe(b.firstChild);b.onclick=()=>selectPath(b.dataset.path)}
 }
 $('find').oninput=$('cat').onchange=$('tier').onchange=library
+$('db').title='ARK Architect v'+document.querySelector('meta[name="application-version"]').content+' · 本机离线版'
 txt('db','DevKit 101.4 · '+Object.keys(meshes).filter(k=>db[k]).length+' 构件模型')
 const materialIndex=makeCatalog(catalog,meshes)
-const gallery=createGallery({esc,decode,quick:openSample,hasSite:()=>!!terrain.site,editions:data.fleet,
+const gallery=createGallery({esc,decode,cosmetics:!!skins,quick:openSample,hasSite:()=>!!terrain.site,editions:data.fleet,
  makeEdition:async(raw,r,filename)=>{
   const src=baseTemplate(raw),choice=plansFor(src,materialIndex)[r.target]
   const text=serialize(src,choice,materialIndex)
@@ -220,8 +328,16 @@ const gallery=createGallery({esc,decode,quick:openSample,hasSite:()=>!!terrain.s
  },
  presets:examples.map((s,i)=>({title:names[i],slug:sampleIds[i],n:s.entries.length,image:pics[i]||(i===5?data.poster:i===4?pics[3]:'')})),
  highlights:Object.fromEntries(pics.map((v,i)=>[sampleIds[i],v])),
- open:(template,id,keep,version=false)=>{const site=keep?terrain.site:null;const changed=load(template,id,[],true,{site,layers:[]},!version);if(site&&!changed)toast('已沿用当前落点、朝向和高度')},
- append:part=>addTemplate(part,null,true)
+ open:(template,id,keep,version=false,original=false)=>{
+  const site=keep?terrain.site:null
+  if(original&&skins)skins.enabled=true
+  const changed=load(template,id,[],true,{site,layers:[]},!version)
+  if(original&&skins){
+   const stat=skins.lib.summary(E())
+   toast('已匹配 '+stat.resolved+' / '+stat.total+' 件皮肤，缺失外观显示原建筑，温室不变')
+  }else if(site&&!changed)toast('已沿用当前落点、朝向和高度')
+ },
+ append:(part,original=false)=>addTemplate(part,null,!original)
 })
 function samplePicker(){
  if(gallery){stopPlay();gallery.show();return}
@@ -239,7 +355,7 @@ function split(enabled){
 on('compare',()=>split(!is('compare')))
 
 const snapsFor=p=>catalog.snaps[db[p]?.snaps]||[]
-const itemName=p=>db[p]?.itemZh||short(db[p]?.item)||label(p)
+const itemName=p=>isBox(p)?'装饰箱':db[p]?.itemZh||short(db[p]?.item)||label(p)
 function tally(by,limit=1e6){
  const counts=freq(E().map(e=>by?db[e.structure]?.item||e.structure:e.structure))
  return counts.slice(0,limit).map(([p,n])=>{
@@ -267,26 +383,36 @@ function renderPanel(){
  if(panel==='terrain'){terrain.render();return}
  if(panel==='plan'){planning();return}
  if(tool==='build'){
+  if(skins&&(skinBrush||isBox(brush)))return placementControls()
   let a=db[brush]
   html('info',block('正在放置','<img id="selectedThumb" data-path="'+esc(brush)+'" style="height:110px;width:100%;object-fit:contain" src="'+view.thumb(brush)+'"><h2>'+esc(label(brush))+'</h2><code>'+esc(short(brush))+'</code>'+kv('背包物品',itemName(brush))+kv('模型',meshes[brush]?'DevKit · 简化网格':'占位示意')+kv('材质来源',view.surfaces.definitions(brush).some(x=>x.d)?'DevKit · 实例参数':'素模')+kv('静态吸附记录',snapsFor(brush).length)+kv('优先朝向',brushAngle+'°')+row(btn('turn','旋转 90°')+btn('next','下个吸附点'))+btn('fill','矩形铺设 / 阵列','whole'))+block('放置方式',note(terrain.site?.draw?'方舟吸附会让空地上的常规地基和柱脚贴合当前地表。连接已有件使用真实吸附点。需要指定高度时切换到网格。':'指向已有构件寻找吸附位置，Q / E 切换。空地按左下角的网格和高度落点。对于精细调整可切换自由模式。')+note('橙色点是连接位置。黄色预览提示条件待复核。红色代表没有匹配点或发生冲突，单击不会放置。')+(a.requiresSnap?'<p class="amber">此构件标记为需要吸附。空地放置仅供规划。</p>':'')+btn('done','退出放置 · Esc','whole')))
   on('turn',turn);on('next',()=>cyclePoint(1));on('fill',arrayDialog);on('done',cancelTool);return
  }
  if(!entry){
-  const used=E().filter(e=>meshes[e.structure]).length
+  const used=E().filter(e=>meshes[e.structure]||view.model(e).startsWith('@skin/')).length
+  const looks=withLooks(t)?skins.lib.summary(E()):null
   const record=gallery?.lookup(ref),shot=refPhoto(ref)
   const title=record?.w.title||(ref>=0?names[ref]:t.name)
   const credit=record?'Wikily #'+record.w.id+'  /  '+record.w.by+(record.w.files.length>1?'  /  第 '+record.f.order+' 份':''):ref===5?'工坊原创  /  11 × 7 格':ref>=0?'Wikily #'+sampleIds[ref]+'  /  '+t.creator:t.creator||'Player'
   html('info',block('',(shot?'<img class="cover" id="pic" src="'+shot+'" title="查看作者配图对照">':ref===5?'<button class="whole" id="switchLight">切换日光与夜景</button>':'')+'<h2>'+esc(title)+'</h2><samp>'+(record?'<a href="'+sampleURL(ref)+'" target="_blank" rel="noopener noreferrer">'+esc(credit)+' ↗</a>':esc(credit))+'</samp>'+row(btn('rename','工程资料')+btn('example','示例库'))+btn('wholeTier','整栋换材质 · 导出全套','whole'))+
-  block('建筑概览',kv('构件总数',n+' / 2,000')+'<div class="bar"><div style="width:'+Math.min(n/20,100)+'%"></div></div>'+kv('结构类型',uniq(E().map(e=>e.structure)).length)+kv('本机模型匹配',used+' / '+n)+kv('有本机材质数据',E().filter(e=>view.surfaces.definitions(view.model(e)).some(x=>x.d)).length+' / '+n)+kv('对位点',jumps().length)+kv('锁定底图',locked.size)+'<p>预览使用基础建筑，导出保留染色和原有温室的完整记录。按 L 调整材质与光照。</p>')+
+  block('建筑概览',kv('构件总数',n+' / 2,000')+'<div class="bar"><div style="width:'+Math.min(n/20,100)+'%"></div></div>'+kv('结构类型',uniq(E().map(e=>e.structure)).length)+kv('本机模型匹配',used+' / '+n)+kv('有本机材质数据',E().filter(e=>{const m=view.model(e);return m.startsWith('@skin/')?skins.hasMaterial(m):view.surfaces.definitions(m).some(x=>x.d)}).length+' / '+n)+kv('对位点',jumps().length)+kv('锁定底图',locked.size)+(looks?.total?kv('已匹配皮肤',looks.resolved+' / '+looks.total)+kv('装饰箱',looks.boxes+' 件')+btn('skShow',skins.enabled?'查看原建筑与箱体':'恢复显示皮肤','whole'):'<p>按 K 打开本机皮肤库，按 L 调整材质与光照。温室保持原样。</p>'))+
+  (showroom?block('独立试摆',note('单击装饰换变体，按 B 继续摆同款。按 K 打开皮肤库。这里的改动单独保存，不影响常用工程。')+btn('skRestart','恢复初始庭院 · 可撤销','whole')):'')+
   block('常用构件',tally(false,5)+btn('more','查看完整清单','whole'))+
   block('工程操作',row(btn('all','全选可见')+btn('unlock','解锁全部'))+btn('layer','叠加另一个模板','whole')))
+  if($('skShow'))on('skShow',showLooks)
   if($('pic'))on('pic',()=>split(!is('compare')))
+  if($('skRestart'))on('skRestart',()=>{
+   const demo=garden(skins.lib)
+   if(!demo)return toast('当前资源库缺少庭院所需的本机模组')
+   skins.enabled=true;load(demo)
+  })
   if($('switchLight'))on('switchLight',()=>$(view.surfaces.preset==='night'?'day':'night').click())
   on('wholeTier',tierDialog);on('example',samplePicker);on('rename',metadata);on('more',()=>setPanel('list'));on('all',allVisible);on('unlock',()=>edit(()=>locked.clear()));on('layer',()=>importDialog(true));bindMatches();return
  }
  const p=entry.structure,a=db[p],sn=snapsFor(p),one=selected.size===1,ids=editable()
  let content=block('',row('<em>'+(one?'构件 #'+pivot:'已选 '+selected.size+' 件')+'</em><span class="spacer"></span>'+btn('deselect','取消选择'))+'<h2>'+esc(one?label(p):uniq([...selected].map(i=>E()[i].structure)).length+' 种形态')+'</h2>'+(one?'<code title="'+esc(p)+'">'+esc(short(p))+'</code>'+kv('消耗物品',itemName(p))+kv('模型来源',meshes[p]?'DevKit · 简化网格':'未知 / 占位'):'')+kv('可编辑',ids.length+' 件')+
  row(btn('lock',ids.length?'锁定为底图':'解锁所选')+btn('same','选择同类')))
+ content+=entryLooks(ids)
  const fields=(group,names,labels)=>row(names.map((key,i)=>'<label>'+labels[i]+'<input data-group="'+group+'" data-key="'+key+'" id="input_'+key+'" type="number" step="any" value="'+(one?entry[group][key]:0)+'" '+(!ids.length?'disabled':'')+'></label>').join(''))
  content+=block(one?'位置 · UE 单位':'相对移动 · UE 单位',fields('loc',['x','y','z'],['X','Y','Z'])+fields('rot',['pitch','yaw','roll'],['俯仰 P','朝向 Y','翻滚 R'])+
   row(btn('copy','平移复制')+btn('flip','翻转标记',one&&entry.bIsFlipped?'on':''))+row(btn('swap','替换构件')+btn('nudge','移动至光标'))+row(btn('changeTier','换材质等级')+btn('symmetry','镜像 / 环形')))
@@ -299,6 +425,7 @@ function renderPanel(){
   content+=block('模板数据',kv('变体',entry.variant||'None')+kv('染色区域',entry.colors?.join(' / ')||'无')+kv('容器名',entry.containerName||'—')+btn('raw','查看 / 编辑此件 JSON','whole'))
  }
  html('info',content)
+ bindLooks(ids)
  $('finish').disabled=!ids.length
  on('finish',()=>appearance(ui(),ids,edit,()=>{view.highlight(new Set());$('info').scrollTop=0}))
  if(one)bindInspect(pivot)
@@ -317,14 +444,14 @@ function renderPanel(){
   if($('toFoot'))on('toFoot',()=>{terrain.page='foot';setPanel('terrain')})
  on('socket',()=>{showSnaps=!showSnaps;showSelection();renderPanel()})
  on('anchor',()=>edit(()=>{t.snapOverrides=jumps().includes(pivot)?jumps().filter(i=>i!==pivot):[...jumps(),pivot]}))
- on('paint',()=>{if(!db[p])return toast('此构件未收录，可以平移复制');selectPath(p)})
+ on('paint',()=>selectSame(entry))
  on('raw',()=>{
-  modal('构件 #'+pivot,'<textarea id="rawEntry" style="height:43vh"></textarea>'+note('保留原始精度。可修改翻转标记和染色。应用时统一恢复基础建筑外观。')+(ids.length?btn('applyRaw','校验并应用','primary whole'):''))
+  modal('构件 #'+pivot,'<textarea id="rawEntry" style="height:43vh"></textarea>'+note('保留原始精度。可修改翻转标记和染色。同时保留有效的皮肤记录。')+(ids.length?btn('applyRaw','校验并应用','primary whole'):''))
   $('rawEntry').value=JSON.stringify(entry,null,2);$('rawEntry').readOnly=!ids.length
   if(ids.length)on('applyRaw',()=>{try{
    const modified=parseTemplate('{"dataVersion":1,"entries":['+$('rawEntry').value+']}')
    if(modified.entries.length!==1)throw Error('一次只能编辑一个构件')
-   edit(()=>E()[pivot]=baseEntry(modified.entries[0]));close()
+   edit(()=>E()[pivot]=modified.entries[0]);close()
   }catch(e){alert(e.message)}})
  })
 }
@@ -504,7 +631,7 @@ function arrayDialog(copy=false){
   const get=k=>$('arr'+k).valueAsNumber,w=get('cols'),h=get('rows'),dx=get('dx'),dy=get('dy'),dz=get('dz')
   if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h*Math.max(1,ids.length)>5000||![...$('modal').querySelectorAll('input')].every(el=>Number.isFinite(el.valueAsNumber)))return alert('请填写有效数值，行列为正整数，每次最多生成 5,000 件。')
   if((w>1&&!dx&&!dz)||(h>1&&!dy))return alert('请为每一行和列设置非零间距。')
-  const base=source.length?source:[makeEntry(brush,{x:get('x'),y:get('y'),z:get('z')},{yaw:brushAngle})]
+  const base=source.length?source:[brushEntry({x:get('x'),y:get('y'),z:get('z')},{pitch:isBox(brush)?90:0,yaw:brushAngle})]
   edit(()=>{
    const added=[]
    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -527,6 +654,7 @@ function remove(){
  });cancelTool()
 }
 function turn(){
+ if(activeBox())return adjustBox(90,0)
  if(tool==='build'){brushAngle=(brushAngle+90)%360;cycle=0;renderPanel();refreshStatus();if(lastEv)hover(lastEv);return}
  const ids=editable();if(!ids.length)return
  const center={x:0,y:0}
@@ -538,7 +666,12 @@ function turn(){
  }})
 }
 function allVisible(){choose(E().flatMap((e,i)=>filter(e)?[i]:[]))}
-function cancelTool(){setTool('pick');renderPanel()}
+function cancelTool(){
+ const id=tool==='build'&&skinBrush&&lastPlaced>=0?lastPlaced:-1
+ lastPlaced=-1
+ if(id>=0&&E()[id])return choose([id])
+ setTool('pick');renderPanel()
+}
 function moveTool(){if(!editable().length)return;setTool('move');toast('单击目标位置移动，Esc 取消')}
 function cyclePoint(d){if(tool==='pick')return;cycle+=d;if(lastEv)hover(lastEv)}
 function sameSpot(e,w){return e.structure===w.structure&&Math.hypot(e.loc.x-w.loc.x,e.loc.y-w.loc.y,e.loc.z-w.loc.z)<.5&&['roll','pitch','yaw'].every(k=>Math.abs(((e.rot[k]-w.rot[k])%360+540)%360-180)<.15)}
@@ -551,7 +684,10 @@ function hover(ev){
  const mode=$('snap').value, moving=tool==='move', ids=moving?editable():[]
  if(moving&&!ids.length){cancelTool();return}
  const skip=new Set(ids), source=moving?E()[ids[0]]:null
+ const freeBox=activeBox()||moving&&ids.length===1&&isBox(source.structure)
+ if(freeBox&&!overBox)E().forEach((e,i)=>{if(isBox(e.structure))skip.add(i)})
  let {result,ground}=view.hit(ev,+$('plane').value,skip)
+ if(freeBox&&!overBox)for(const j of skip)if(!ids.includes(j))skip.delete(j)
  const i=result?.i??-1,target=E()[i]
  if(prevHit!==i){cycle=0;prevHit=i}
  if(hovering!==i){hovering=i;view.highlight(phase===null?selected:new Set(analysis.plan.batches[phase-1]||[]),i);refreshStatus()}
@@ -560,12 +696,16 @@ function hover(ev){
  let candidate=null,loc=ground,rot={pitch:0,yaw:brushAngle,roll:0},name=mode==='free'?'自由位置':'网格 '+step(),pt=null,valid=true
  const p=source?.structure||brush
  let groundAuto=false
- if(!target&&!moving&&terrain.site?.draw){
+ if(!target&&!moving&&terrain.site?.draw&&(!freeBox||boxMode!=='plane')){
   const point=terrain.placeGround(p,mode,view)
   if(point){ground=point;groundAuto=true}
   else if(point===null){view.preview([]);placement=null;goHint(ev,'地表缺失或超出当前区域，可切换网格模式继续规划');return}
  }
- if(mode==='ark'&&target){
+ if(freeBox){
+  const pose=surfacePose(result,ground,moving?'surface':boxMode,brushAngle,moving?0:boxOffset)
+  loc=pose?.loc;rot=moving?source.rot:pose?.rot;pt=loc
+  name=(moving?'移动 · 保留朝向':offsetLabel(boxMode)+' · '+brushAngle+'°')+' · '+label(p)
+ }else if(mode==='ark'&&target){
   const options=solve(catalog,target,p,result.pt,source?.rot.yaw??brushAngle).filter(c=>ids.length<=1||['pitch','roll'].every(k=>Math.abs(c.rot[k]-source.rot[k])<.001))
   if(options.length){
    if(/^Wall_Sloped/.test(db[p]?.tag)){
@@ -592,7 +732,7 @@ function hover(ev){
  let newRows=source?ids.map(i=>{
   const e=E()[i],dx=e.loc.x-source.loc.x,dy=e.loc.y-source.loc.y
   return {...e,loc:{...e.loc,x:loc.x+dx*c-dy*s,y:loc.y+dx*s+dy*c,z:loc.z+(e.loc.z-source.loc.z)},rot:ids.length===1?{...e.rot,...rot}:{...e.rot,yaw:e.rot.yaw+dyaw}}
- }):[makeEntry(brush,loc,rot)]
+ }):[brushEntry(loc,rot)]
  const landNote=newRows.length===1?terrain.placeCheck(newRows[0],groundAuto):null
  if(newRows.some(a=>E().some((b,j)=>!skip.has(j)&&sameSpot(a,b)))){valid=false;name='同一位置已有相同构件'}
  let flag=valid?(candidate?.gable?.centered===false?'review':''):'conflict'
@@ -603,7 +743,7 @@ function hover(ev){
   if(feedback.state==='conflict'||feedback.state==='review'||feedback.state==='unknown'){
    name+='\n'+feedback.summary
    flag=feedback.state
-   if(flag==='conflict'&&mode==='ark')valid=false
+   if(flag==='conflict'&&mode==='ark'&&!freeBox)valid=false
    if(flag==='conflict'&&valid)name+=' · 仅规划'
   }else if(feedback.issues.some(a=>a.code==='water'))name+='\n'+feedback.issues.find(a=>a.code==='water').message
  }
@@ -654,10 +794,10 @@ canvas.addEventListener('click',ev=>{
  hover(ev);if(!placement)return
  const rows=placement,ids=editable()
  if(tool==='move'){edit(()=>ids.forEach((i,j)=>E()[i]=rows[j]));cancelTool()}
- else {edit(()=>E().push(...rows));toast('已放置 '+label(brush)+'　·　共 '+E().length+' 件')}
+ else {edit(()=>E().push(...rows));lastPlaced=E().length-1;toast('已放置 '+label(brush)+'　·　共 '+E().length+' 件')}
 })
 for(const k of ['properties','list','checks','terrain','plan'])on(k,()=>setPanel(k))
-on('pick',cancelTool);on('build',()=>selectPath(brush));on('move',moveTool);on('array',()=>arrayDialog());on('remove',remove);on('rotate',turn)
+on('pick',cancelTool);on('build',()=>selectPath(brush,skinBrush));on('move',moveTool);on('array',()=>arrayDialog());on('remove',remove);on('rotate',turn)
 for(const v of ['iso','top','front','side'])on(v,()=>fit(v))
 on('fit',()=>fit(view.mode,selected))
 on('siteBadge',()=>{terrain.page='site';setPanel('terrain')})
@@ -687,13 +827,14 @@ function download(s,suffix,type='application/json'){
  let a=document.createElement('a'),url=URL.createObjectURL(new Blob([s],{type}))
  a.href=url;a.download=(t.name||'建筑').replace(/[\\/:*?"<>|]/g,'-')+suffix;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
 }
-on('save',()=>{download(snapshot(),'.arkwork');toast('工程保留场地、对位分组、锁定状态与对照图索引')})
+on('save',()=>{download(snapshot(),'.arkwork');toast('工程保留皮肤、场地、对位分组与锁定状态')})
 // An imported project carries its own site. A plain hammer can use the
 // currently selected address without copying the old building or its layers.
+const keepImportedSkins=()=>$('dialog').open&&$('skImport')?.checked
 function loadHammer(template){
  const layers=gtpLayersFromText(template,examples[3],examples[4])
  const site=terrain.site&&($('dialog').open&&$('keepPlace')?$('keepPlace').checked:panel==='terrain')?terrain.site:null
- const changed=load(template,layers?3:-1,[],true,{site,layers:layers||[]},true)
+ const changed=load(template,layers?3:-1,[],true,{site,layers:layers||[]},!keepImportedSkins())
  if(site&&!changed)toast('已在所选位置检查模板，未移动原点')
 }
 function loadText(s,append){
@@ -710,7 +851,7 @@ function loadText(s,append){
  loadHammer(temp)
 }
 function addTemplate(other,survey,autoTier=false){
- other=autoTier?unify(other,materialIndex).t:baseTemplate(other)
+ other=autoTier&&!keepImportedSkins()?unify(other,materialIndex).t:other
  const n=E().length
  edit(()=>{
   terrain.appended(n,other)
@@ -744,7 +885,8 @@ async function readFile(file){
 function importDialog(append=false){
  merge=append
  modal(append?'叠加模板':'导入建筑',
- note('模板锤 JSON 和 .template 会自动统一混合材质，保留温室。已保存的 .arkwork 工程和分段 ZIP 保留材质搭配。都可直接拖入视口。')+
+ note('模板锤 JSON 和 .template 默认统一混合材质、恢复原建筑，温室保持不变。工程和分段 ZIP 保留当前搭配与皮肤。')+
+ (skins?'<label><input type="checkbox" id="skImport"> 按原样导入模板锤，保留皮肤及混合材质</label>':'')+
  (!append&&terrain.site?'<label><input type="checkbox" id="keepPlace" checked> 导入模板锤时沿用当前落点、朝向和高度</label>':'')+
  btn('importFile','选择本地文件','whole')+
  '<textarea id="paste" placeholder="在此粘贴模板锤导出的 JSON"></textarea>'+
@@ -758,9 +900,11 @@ document.addEventListener('dragover',e=>e.preventDefault())
 document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length){merge=false;readFile(e.dataTransfer.files[0])}})
 function exportDialog(){
  if(clock){stopPlay();planning()}
+ const custom=withLooks(t)?skins.lib.summary(E()).total:0
  modal('导出模板锤数据',
  '<label>导出范围<select id="range">'+opt('added','可编辑构件 · 排除锁定底图')+opt('all','全部构件，含锁定底图')+(selected.size?opt('select','仅选中构件，含锁定项'):'')+'</select></label>'+
- '<div id="exportVersion" class="note" hidden></div><p>整栋与示例库换材结果完全一致时自动采用施工版，局部和锁定工程保留当前顺序。'+(analysis?'全工程施工推演待核 '+analysis.plan.pending.length+' 件，碰撞提示 '+analysis.collisions.issues.length+' 对。':'可先用右侧「检查」复核支撑和碰撞。')+'</p><div id="exportSummary"></div><textarea id="json" readonly></textarea><div id="exportMsg" class="note">在 PC 版方舟模板锤的模板选择界面使用 Import。文件不写入游戏存档。</div>'+
+ (custom?'<label>外观<select id="skExport">'+opt('all','保留全部皮肤 · 含未实测变体')+opt('observed','仅保留有同款模板记录的皮肤')+opt('bare','仅导出基础建筑和箱体')+'</select></label><div id="skExportNote"></div>':'')+
+  '<div id="exportVersion" class="note" hidden></div><p>'+(custom?'当前工程带有皮肤，导出沿用工程顺序。分段 ZIP 始终使用工程原有的外观。':'整栋与示例库换材结果完全一致时自动采用施工版，局部和锁定工程保留当前顺序。')+''+(analysis?'全工程施工推演待核 '+analysis.plan.pending.length+' 件，碰撞提示 '+analysis.collisions.issues.length+' 对。':'可先用右侧「检查」复核支撑和碰撞。')+'</p><div id="exportSummary"></div><textarea id="json" readonly></textarea><div id="exportMsg" class="note">在 PC 版方舟模板锤的模板选择界面使用 Import。文件不写入游戏存档。</div>'+
  row(btn('getJSON','下载 JSON')+btn('copyJSON','复制模板锤数据','primary'))+
  btn('goStages','超过 2,000 件，转到分段导出','whole primary'))
  let revision=0,edition=null
@@ -771,7 +915,12 @@ function exportDialog(){
   txt('getJSON','下载 JSON')
   $('copyJSON').hidden=false
   let ids=E().flatMap((e,i)=>($('range').value==='all'||($('range').value==='select'?selected.has(i):!locked.has(i)))?[i]:[])
-  const section=ids.length===E().length?t:subsetTemplate(t,ids)
+  const src=ids.length===E().length?t:subsetTemplate(t,ids)
+  const section=custom?skins.lib.export(src,$('skExport').value):src
+  if(custom){
+   const stat=skins.lib.summary(src.entries),saved=skins.lib.summary(section.entries)
+   txt('skExportNote','本次保留 '+saved.total+' / '+stat.total+' 件皮肤，含 '+saved.known+' 件有模板记录的外观。'+(saved.total<stat.total?'其余保留原构件或箱体。':'')+(saved.total>saved.known?'部分参数来自模组登记或原文件，游戏表现待验证。':'')+'温室不变。工程文件始终保留全部外观。')
+  }
   const n=section.entries.length,a=checkTemplate(section,known)
   html('exportSummary',kv('导出建筑件',n+' / 2000')+kv('对位索引',(section.snapOverrides||[]).length)+
    '<div class="warning">'+[...a.errors,...a.warnings,...(n!==E().length?['已保留原位置，按零基下标更新对位点。请复核支撑和拼接。']:[])].map(note).join('')+'</div>')
@@ -779,7 +928,7 @@ function exportDialog(){
   $('json').hidden=$('exportMsg').hidden=n>2000
   $('goStages').hidden=n<=2000
   $('getJSON').disabled=$('copyJSON').disabled=!!a.errors.length||!n||n>2000
-  if(a.errors.length&&n<=2000||!n||n!==E().length||locked.size||$('range').value==='select'||!data.fleet)return
+  if(a.errors.length&&n<=2000||!n||n!==E().length||locked.size||$('range').value==='select'||!data.fleet||custom)return
   const box=$('exportVersion')
   $('getJSON').disabled=$('copyJSON').disabled=true
   try{
@@ -805,7 +954,9 @@ function exportDialog(){
    $('copyJSON').disabled=$('getJSON').disabled||$('copyJSON').hidden
   }catch(err){if($('exportVersion')===box&&revision===token){box.hidden=false;box.textContent=err.message}}
  }
- $('range').onchange=update;update()
+ $('range').onchange=update
+ if(custom)$('skExport').onchange=update
+ update()
  on('goStages',()=>{close();setPanel('terrain');terrain.changePage('stage')})
  on('getJSON',()=>edition?download(edition.content,edition.filename,edition.type):download($('json').value,'.json'))
  on('copyJSON',async()=>{
@@ -824,14 +975,18 @@ on('guide',()=>modal('方舟建筑工坊 · 操作指南',
  block('06　地形与分段',note('右侧「地形」可载入创世纪 1 的 DevKit 地形或自由模拟器。PVE 自动选址避开已识别的非地表区、任务区与限制区。打开 GTP 双模板试验可保留下沉地板。在「底部」查看剖面与容差，优先微调落点，再按需生成支撑。在「分段」对位、分组、导出 ZIP。可直接导入本版分段包恢复散件与分组，锁定的底图需单独保留。'))+
  block('07　示例库',note(materialSeed?'这里保留工坊精选。要换用更多示例，请返回多材质预览窗口。':'点左上角「示例库」。输入作者、标题、材质或 #452 这样的准确编号。单击查看配图和模型，双击打开当前文件。多文件先选份数，再选择「打开编辑」或「叠加到工程」。原件保留站点文件的原始字节，修改后请使用顶部导出。收藏和打开记录仅存本机。'))+
  block('08　换材质',note('属性页可对整栋换材质，也可选中部分构件后换材。温室完整保留，预览只显示基础模型。每个副本都从当前工程独立生成，打开混搭模板时自动统一可换材质，撤销一步可恢复原搭配。已保存的工程与分段包保留手动搭配。全套包含基础版和有变化的版本。'))+
- block('09　预览范围',note('按 L 切换日光或夜景，调整曝光、发光和玻璃浓度。预览采用本机 DevKit 模型、UV、法线、材质参数与贴图，光照、材质混合和翻面为近似表现。灯光、染色和活动组件不保证外观一致。检查仅供编辑参考，未在游戏内验证施工。示例来自 Wikily，点击实拍对照查看原作。'))))
+ (skins?block('09　皮肤与装饰箱',note('按 K 打开皮肤库。「同系列」展开全部变体。可旋转大图、叠加箱体，也可指定小、中、大箱。放置时 R 旋转，Q / E 沿表面微调，单击连续摆放，Esc 结束。选中后可换皮肤、切换箱体、调整坐标。B 继续放同款。保存工程保留全部皮肤。示例库和模板锤导入默认使用原建筑，需要保留原作外观时请勾选「保留原皮肤」。')):'')+
+ block(skins?'10　预览范围':'09　预览范围',note('按 L 切换日光或夜景，调整曝光、发光和玻璃浓度。预览采用本机 DevKit 模型、UV、法线、材质参数与贴图，光照、材质混合和翻面为近似表现。灯光、染色和活动组件不保证外观一致。检查仅供编辑参考，未在游戏内验证施工。示例来自 Wikily，点击实拍对照查看原作。'))))
 window.addEventListener('keydown',e=>{
- if($('dialog').open||$('wk').open)return
+ if($('dialog').open||$('wk').open||$('skinDialog').open)return
  if(e.key==='Escape'&&!$('lookPanel').hidden){$('lookClose').click();canvas.focus();return}
+ if(e.key==='Escape'&&tool!=='pick'){e.preventDefault();cancelTool();canvas.focus();return}
  if(/input|select|textarea/i.test(e.target.tagName))return
  const ctrl=e.ctrlKey||e.metaKey,k=e.key.toLowerCase()
+ if(!ctrl&&activeBox()&&['q','e'].includes(k)){e.preventDefault();adjustBox(0,(k==='q'?-1:1)*(e.shiftKey?10:1));return}
+ if(!ctrl&&k==='k'&&skinStudio){e.preventDefault();skinStudio.open(skinBrush);return}
  let fn=ctrl?({z:()=>e.shiftKey?$('redo').click():$('undo').click(),y:()=>$('redo').click(),s:()=>$('save').click(),a:allVisible,d:()=>{if(editable().length)arrayDialog(true)},o:()=>importDialog()})[k]:
- ({l:()=>$('look').click(),h:()=>$('guide').click(),c:()=>$('pieces').click(),f:()=>fit(view.mode,selected),q:()=>cyclePoint(-1),e:()=>cyclePoint(1),r:turn,v:cancelTool,m:moveTool,b:()=>selectPath(brush),tab:()=>$('focus').click(),escape:()=>!$('lookPanel').hidden?$('lookClose').click():tool==='pick'?choose([]):cancelTool,delete:remove})[k]
+ ({l:()=>$('look').click(),h:()=>$('guide').click(),c:()=>$('pieces').click(),f:()=>fit(view.mode,selected),q:()=>cyclePoint(-1),e:()=>cyclePoint(1),r:turn,v:cancelTool,m:moveTool,b:()=>selected.size===1?selectSame(E()[head()]):selectPath(brush,skinBrush),tab:()=>$('focus').click(),escape:()=>!$('lookPanel').hidden?$('lookClose').click():tool==='pick'?choose([]):cancelTool(),delete:remove})[k]
  if(fn){e.preventDefault();fn();return}
  let delta=({arrowleft:['x',-1],arrowright:['x',1],arrowup:['y',-1],arrowdown:['y',1],pageup:['z',1],pagedown:['z',-1]})[k]
  if(delta&&editable().length){e.preventDefault();edit(()=>editable().forEach(i=>E()[i].loc[delta[0]]+=step()*delta[1]))}
@@ -842,12 +997,30 @@ if(materialSeed){
  document.title=(materialSeed.label||'材质')+'副本 · '+(seed.name||'本机模板')+' | 方舟建筑工坊'
  load(seed,-1,materialSeed.locked,false,materialSeed.survey)
  toast('已打开独立副本。修改后请点「存工程」或「导出模板锤」。')
-}else try{let s=localStorage.getItem(storageKey);if(s){restore(s);load(t,ref,[...locked],false,terrain.save())}else openSample(5)}catch(e){console.warn(e);openSample(5)}
+}else{
+ if(showroom)document.title='装饰试摆 · 独立草稿 | 方舟建筑工坊'
+ const starter=()=>{
+  const sample=showroom&&garden(skins.lib)
+  if(sample)load(sample,-1,[],false)
+  else openSample(5)
+ }
+ try{
+  const s=localStorage.getItem(storageKey)
+  if(s){restore(s);load(t,ref,[...locked],false,terrain.save())}
+  else starter()
+ }catch(e){console.warn(e);starter()}
+}
 $('loading').remove()
 // A report can open the site panel or the non-destructive GTP chooser.
 // The working project is not replaced until the user selects a case.
 function openStudy(){
  const link=location.hash.slice(1)
+ if(link==='skins'&&skinStudio){
+  try{window.history.replaceState(window.history.state,'',location.href.split('#')[0])}catch{}
+  if($('wk').open)$('wk').close()
+  if($('dialog').open)close()
+  skinStudio.open();return
+ }
  if(link==='wikily'){
   try{window.history.replaceState(window.history.state,'',location.href.split('#')[0])}catch{}
   if($('dialog').open)close()
@@ -895,7 +1068,7 @@ function tierDialog(){
   row('<label>原材质<select id="sourceTier">'+scope.map(([n,c])=>opt(n,n+' · '+c+' 件')).join('')+(scope.length>1?opt(ALL,'全部非温室'):'')+'</select></label>'+
   '<label>目标材质<select id="newTier">'+materialTiers.map(n=>opt(n)).join('')+'</select></label>')+
   '<p id="convertCount"></p><div id="tierSummary"></div>'+
-  note('温室整条记录保持原样。锁定件、设施及未通过同型匹配的构件保留原类型。其他构件使用基础外观，保留染色、变体、朝向和位置。')+
+  note('温室整条记录保持原样。锁定件、设施及未通过同型匹配的构件保留原类型。应用到工程会保留匹配的皮肤、装饰箱、染色和位置。换材副本按基础外观导出。')+
   note('副本和全套 ZIP 均含整栋及锁定底图，不修改当前工程。应用到工程后可撤销。')+
   '<div id="versionTier" class="note" hidden></div>'+btn('tierCheck','复核换材后的施工兼容性','whole')+'<div id="tierReview"></div>'+
   row(btn('tierCopy','导出副本','whole')+btn('tierPack','打包全套','whole'))+btn('convert','应用到工程','primary whole'))
@@ -976,7 +1149,7 @@ function tierDialog(){
   try{
    const copy=upgrade(t,pl)
    verifyUpgrade(t,copy,pl,index)
-   edit(()=>{t=copy;selected.clear()})
+   edit(()=>{t=withLooks(t)?skins.lib.carry(t,copy):copy;selected.clear()})
    close();toast('已修改 '+pl.swaps.size+' 件，可撤销。原温室未改动。')
   }catch(err){alert(err.message)}
  })

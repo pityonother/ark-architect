@@ -52,6 +52,7 @@ with sync_playwright() as pw:
   return event.value.path().read_bytes()
  def opened(path,merge=False):
   click('appendFile' if merge else 'open')
+  if str(path).endswith('.json') and el('skImport').count():el('skImport').check()
   el('file').set_input_files(str(path))
   p.wait_for_function("!document.querySelector('#dialog').open")
   stable()

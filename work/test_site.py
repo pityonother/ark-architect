@@ -36,6 +36,8 @@ with sync_playwright() as pw:
   return json.loads(raw)
  def openFile(name):
   click('open')
+  # These fixtures compare the original hammer records, including cosmetics.
+  if name.endswith('.json') and el('skImport').count():el('skImport').check()
   el('file').set_input_files(str(folder/name))
   p.wait_for_function("!document.querySelector('#dialog').open")
   stable()

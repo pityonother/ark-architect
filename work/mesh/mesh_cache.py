@@ -421,7 +421,7 @@ def rot_matrix(rot):
     )
 
 
-def preview_model(kit, mesh):
+def preview_model(kit, mesh, *, paired_bounds=False):
     path = path_to_asset(kit / "Projects/ShooterGame/Content", mesh)
     data = path.read_bytes()
     a = Asset(data)
@@ -447,7 +447,16 @@ def preview_model(kit, mesh):
     if np.prod(scale) < 0:
         faces = faces[:, [0, 2, 1]]
     ext = a.parse("BoxExtent", "Struct", end=limit)
-    center = a.parse("Origin", "Struct", end=limit, default=[0, 0, 0])
+    # Foliage may include another, larger Origin property in unrelated
+    # components. The bounds record has a vector immediately before BoxExtent.
+    start = None
+    if paired_bounds and ext:
+        end = a.field("BoxExtent", "StructProperty", a.header_size, limit)
+        p = a.header_size
+        while (p := a.field("Origin", "StructProperty", p, end)) != -1:
+            start = p
+            p += 16
+    center = a.parse("Origin", "Struct", start=start, end=limit, default=[0, 0, 0])
     bounds_delta = 0
     if ext:
         lo = np.asarray(center) - ext

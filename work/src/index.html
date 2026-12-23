@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ARK Architect · 方舟建筑工坊</title><style>/*STYLE*/</style></head>
+<meta name="application-version" content="1.0.0"><title>ARK Architect · 方舟建筑工坊</title><style>/*STYLE*/</style></head>
 <body>
 <header>
  <div class="brand"><svg viewBox="0 0 42 42" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 30 21 40 39 30 21 20Z" fill="#1c595b"/><path d="M3 21 21 31 39 21 21 11Z" fill="#163c45"/><path d="M3 12 21 22 39 12 21 2Z" fill="#65dfd1"/><path stroke="#183946" d="m13 15 8-8 8 8m-12-3h8"/></svg><div><strong>ARK <span>Architect</span></strong><small>方 舟 建 筑 工 坊</small></div></div>
@@ -17,6 +17,7 @@
 <main>
 <aside id="library">
  <div class="row title"><strong>构件库</strong><span class="spacer"></span><samp id="libCount"></samp></div>
+ <button id="skinOpen" class="skinEntry" title="打开皮肤库，给装饰箱和已选建筑挑选外观 · K"><i data-ico="Boxes"></i><span>皮肤与装饰箱</span><kbd>K</kbd></button>
  <div class="row search"><i data-ico="Search"></i><input id="find" placeholder="搜索构件或蓝图名" type="search"></div>
  <div class="row"><select id="tier" title="材料等级"></select><select id="cat" title="构件分类"></select></div>
  <div id="cards"></div>
@@ -48,6 +49,36 @@
 </aside>
 </main>
 <footer><span class="dot"></span><span id="count"></span><span class="sep"></span><span id="status"></span><span class="spacer"></span><span id="nav">左键拖动环绕　右键平移　滚轮缩放　Shift 多选</span><span class="sep"></span><span id="draft">本机离线</span></footer>
+<dialog id="skinDialog" aria-labelledby="skinHeading">
+ <div class="skinTop">
+  <div class="skinLogo"><i data-ico="Boxes"></i></div>
+  <div><strong id="skinHeading">本机皮肤库</strong><div id="skinCount"></div></div>
+  <div id="skinTabs"><button id="skinDecor">装饰箱</button><button id="skinBuild">建筑皮肤</button></div>
+  <span class="spacer"></span><button id="skinStarred" aria-pressed="false">☆ 收藏</button>
+  <button id="skinExit" title="关闭 · Esc" aria-label="关闭" data-ico="X"></button>
+ </div>
+ <div class="skinMain">
+  <div class="skinBrowse">
+   <div class="skinFilters">
+    <div class="skinQuery"><i data-ico="Search"></i><input type="search" id="skinSearch" placeholder="搜索皮肤、变体或模组" aria-label="搜索皮肤、变体或模组"></div>
+    <select id="skinPack" aria-label="模组"></select>
+    <select id="skinFilter" aria-label="箱型或构件类型"></select>
+   </div>
+   <div id="skinChips"></div>
+   <div id="skinResults"></div>
+   <div id="skinPager"><span id="skinTotal"></span><span class="spacer"></span><button id="skinPrevious" aria-label="上一页">‹</button><span id="skinPage"></span><button id="skinNext" aria-label="下一页">›</button></div>
+  </div>
+  <div class="skinRight">
+   <div id="skinScene">
+    <canvas id="skinViewer" aria-label="三维预览，拖动旋转，滚轮缩放"></canvas>
+    <div class="skinOverlay"><span id="skinQuality"></span><span class="spacer"></span><button id="skinNight" title="切换灯光">夜景</button><button id="skinReset" title="复位镜头">复位</button></div>
+    <div class="skinOverlay bottom"><span id="skinSize"></span><span class="spacer"></span><button id="skinHost" title="叠加装饰箱实体模型，查看尺寸和位置">叠加箱体</button></div>
+   </div>
+   <div id="skinDetails"></div>
+   <div id="skinActions"></div>
+  </div>
+ </div>
+</dialog>
 <dialog id="wk" aria-labelledby="wkTitle"></dialog>
 <dialog id="dialog"><div class="row title"><strong id="modalTitle"></strong><span class="spacer"></span><button id="close" data-ico="X"></button></div><div id="modal"></div></dialog>
 <input hidden id="file" type="file" accept=".json,.txt,.arkwork">

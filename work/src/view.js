@@ -43,6 +43,7 @@ export class View{
   const floor=this.floor=new T.Mesh(new T.PlaneGeometry(200000,200000),new T.ShadowMaterial({color:0x04111c,opacity:.38}));floor.receiveShadow=true;floor.rotation.x=-Math.PI/2;s.add(floor)
   const grid=this.grid=new T.GridHelper(30000,100,0x638fa7,0x789ab2);grid.material.transparent=true;grid.material.opacity=.21;grid.material.depthWrite=false;s.add(grid)
   this.ghost=new T.Group();s.add(this.ghost)
+  this.skinSelection=new T.Group();s.add(this.skinSelection)
   this.overlay=new T.Group();s.add(this.overlay)
   this.marker=new T.Mesh(new T.SphereGeometry(10,12,10),new T.MeshBasicMaterial({color:0xffc457,depthTest:false}));this.marker.renderOrder=10;s.add(this.marker);this.marker.visible=false
   this.ray=new T.Raycaster();this.bounds=new T.Box3();this.rows=[];this.mode='iso'
@@ -108,7 +109,7 @@ export class View{
   if(cam.isOrthographicCamera){m*=1.32;cam.top=m;cam.bottom=-m;cam.left=-m*this.aspect;cam.right=m*this.aspect;d=Math.max(size.length()*2,2000);cam.zoom=1}
   cam.position.copy(center).addScaledVector(dir,d);cam.near=Math.max(.5,d/18000);cam.far=Math.max(250000,d*4);cam.updateProjectionMatrix();this.controls.target.copy(center);this.controls.update();this.draw()
  }
- model(e){return e.structure}
+ model(e){return this.appearances?.model(e)??e.structure}
  inRect(a,b){
   const r=this.canvas.getBoundingClientRect(),hits=[]
   this.cam.updateMatrixWorld()
@@ -119,6 +120,7 @@ export class View{
   return hits
  }
  geo(path,flipped=false){
+  if(path.startsWith('@skin/'))return this.appearances.geo(path,flipped)
   const key=path+(flipped?'|flip':'')
   if(this.cache.has(key))return this.cache.get(key)
   let a=this.data.meshes[path],g
@@ -148,6 +150,7 @@ export class View{
   g.computeBoundingBox();g.computeBoundingSphere();this.cache.set(key,g);return g
  }
  mats(p,locked,thumbnail=false,e){
+  if(p.startsWith('@skin/'))return this.appearances.mats(p,locked,thumbnail)
   const dyes=dyeColors(e)
   const a=this.data.meshes[p],tier=materialTier(p)
   const mat=(slot,i=0)=>{
@@ -182,7 +185,7 @@ export class View{
   for(const rows of buckets.values()){
    const {p,e,i}=rows[0],geo=this.geo(p,e.bIsFlipped)
    const o=new T.InstancedMesh(geo,this.mats(p,locked.has(i),false,e),rows.length)
-   const mapped=[o.material].flat().some(m=>m.map||m.emissiveMap||m.userData.glass)
+   const mapped=p.startsWith('@skin/')||[o.material].flat().some(m=>m.map||m.emissiveMap||m.userData.glass)
    o.castShadow=!this.wire&&![o.material].flat().some(m=>m.userData.glass);o.receiveShadow=true
    rows.forEach((row,j)=>{
     o.setMatrixAt(j,row.matrix);row.o=o;row.j=j;row.col=mapped?new T.Color(0xffffff):pigment(row.e.structure)
@@ -200,7 +203,34 @@ export class View{
  highlight(selected,hover=-1){
   const c=new T.Color(.02,3.2,1.9),h=new T.Color(3,1.53,.17)
   const palette=[0x88badc,0x73ced1,0x728fc0,0xc192b4,0x95d6a8,0xe0af79,0x7d9dc7,0xc8a2ec,0x8bc8aa,0xda8982,0x68a6b8].map(x=>new T.Color(x))
-  this.rows.forEach((r,i)=>{if(r){r.o.setColorAt(r.j,selected.has(i)?c:i===hover?h:this.pieceColors?palette[(i*7+Math.floor(i/11))%palette.length]:r.col);r.o.instanceColor.needsUpdate=true}})
+  this.clear(this.skinSelection)
+  const corners=[[],[]]
+  this.rows.forEach((r,i)=>{
+   if(!r)return
+   let color=selected.has(i)?c:i===hover?h:this.pieceColors?palette[(i*7+Math.floor(i/11))%palette.length]:r.col
+   // Keep local materials readable. Draw brackets around a selected appearance
+   // instead of multiplying its actual texture by a saturated highlight.
+   if(!this.pieceColors&&r.p.startsWith('@skin/')&&(selected.has(i)||i===hover)){
+    color=r.col
+    const v=corners[selected.has(i)?0:1],b=r.o.geometry.boundingBox
+    const size=b.getSize(new T.Vector3()),pt=new T.Vector3(),end=new T.Vector3()
+    for(let mask=0;mask<8;mask++){
+     pt.set(mask&1?b.max.x:b.min.x,mask&2?b.max.y:b.min.y,mask&4?b.max.z:b.min.z)
+     const start=pt.clone().applyMatrix4(r.matrix)
+     for(let axis=0;axis<3;axis++){
+      end.copy(pt).setComponent(axis,pt.getComponent(axis)+((mask>>axis)&1?-.15:.15)*size.getComponent(axis)).applyMatrix4(r.matrix)
+      v.push(start.x,start.y,start.z,end.x,end.y,end.z)
+     }
+    }
+   }
+   r.o.setColorAt(r.j,color);r.o.instanceColor.needsUpdate=true
+  })
+  corners.forEach((v,j)=>{
+   if(!v.length)return
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3))
+   const line=new T.LineSegments(g,new T.LineBasicMaterial({color:j?0xffc779:0x75ffe6,transparent:true,opacity:.9,depthTest:false,depthWrite:false,toneMapped:false}))
+   line.renderOrder=10;this.skinSelection.add(line)
+  })
   this.draw()
  }
  showSnaps(index,points){
@@ -247,7 +277,9 @@ export class View{
   this.clear(this.ghost);this.marker.visible=!!point
   if(point)this.marker.position.copy(W(point.x,point.y,point.z))
   for(const e of entries.slice(0,100)){
-   let o=new T.Mesh(this.geo(this.model(e),e.bIsFlipped),new T.MeshBasicMaterial({color:valid?(warn?0xffb143:0x54fada):0xff714e,transparent:true,opacity:.52,depthWrite:false,side:T.DoubleSide}))
+   const p=this.model(e),mat=valid&&p.startsWith('@skin/')?this.mats(p,false,false,e):new T.MeshBasicMaterial({color:valid?(warn?0xffb143:0x54fada):0xff714e,transparent:true,opacity:.52,depthWrite:false,side:T.DoubleSide})
+   if(Array.isArray(mat))for(const m of mat){m.transparent=true;m.opacity*=.84;m.forceSinglePass=true}
+   let o=new T.Mesh(this.geo(p,e.bIsFlipped),mat)
    o.matrixAutoUpdate=false;o.matrix.copy(worldMatrix(e));o.renderOrder=7;this.ghost.add(o)
   }this.draw()
  }
@@ -262,7 +294,11 @@ export class View{
   this.rows.forEach((r,i)=>{
    if(!r||skip?.has(i)||!ray.intersectBox(r.box,point)||point.distanceTo(ray.origin)>dist)return
    o.geometry=r.o.geometry;o.matrixWorld.copy(r.matrix);hit.length=0;o.raycast(this.ray,hit)
-   for(const h of hit)if(h.distance<dist){dist=h.distance;result={i,pt:U(h.point)}}
+   for(const h of hit)if(h.distance<dist){
+    const n=h.face.normal.clone().transformDirection(r.matrix)
+    if(n.dot(ray.direction)>0)n.negate()
+    dist=h.distance;result={i,pt:U(h.point),normal:U(n)}
+   }
   })
   return {result,ground:ground?U(ground):null}
  }

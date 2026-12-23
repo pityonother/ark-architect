@@ -13,13 +13,14 @@ for(const [k,v] of Object.entries(json('terrain/clearing.json')))data.atlas.area
 for(const [k,m] of Object.entries(data.hazards.context.maps))m.image='data:image/png;base64,'+fs.readFileSync('terrain/map-'+k+'.png').toString('base64')
 data.examples.push(json('snap/showcase.json'))
 if(fs.existsSync('src/showcase.jpg'))data.poster='data:image/jpeg;base64,'+fs.readFileSync('src/showcase.jpg').toString('base64')
+const skins=require('./skins/pack.cjs')(data,fs.existsSync('mesh/meshes.bin')?fs.readFileSync('mesh/meshes.bin'):Buffer.alloc(0))
 const bundle=es.buildSync({entryPoints:['src/app.js'],bundle:true,write:false,format:'iife',minify:true,target:'chrome109',legalComments:'inline'}).outputFiles[0].text
 const encode=x=>z.gzipSync(x,{level:6}).toString('base64')
 fs.mkdirSync('../outputs',{recursive:true})
 if(!process.env.ARK_MATERIAL_SHELL)fs.copyFileSync('snap/showcase.json','../outputs/Tek-Courtyard.json')
 if(!process.env.ARK_MATERIAL_SHELL)fs.copyFileSync('snap/starter.json','../outputs/Tek-Glasshouse-3x3.json')
 let file=process.env.ARK_HTML||'../outputs/ARK-Architect.html'
-let html=read('src/index.html').replace('/*STYLE*/',()=>read('src/style.css')+'\n'+read('terrain/style.css')+'\n'+read('wikily/gallery.css')+'\n'+read('tiers/review.css')).replace('/*BUNDLE*/',()=>bundle.replaceAll('</script','<\\/script')).replace('@@DATA@@',()=>encode(JSON.stringify(data))).replace('@@MESH@@',()=>fs.existsSync('mesh/meshes.bin')?encode(fs.readFileSync('mesh/meshes.bin')):'')
+let html=read('src/index.html').replace('/*STYLE*/',()=>read('src/style.css')+'\n'+read('terrain/style.css')+'\n'+read('wikily/gallery.css')+'\n'+read('tiers/review.css')+'\n'+read('skins/studio.css')).replace('/*BUNDLE*/',()=>bundle.replaceAll('</script','<\\/script')).replace('@@DATA@@',()=>encode(JSON.stringify(data))).replace('@@MESH@@',()=>skins.bin.length?encode(skins.bin):'')
 const terrainBlock=(id,file)=>'<script type="application/octet-stream" id="'+id+'">'+fs.readFileSync('terrain/'+file+'.gz').toString('base64')+'</script>'
 const terrain=terrainBlock('scenery-world','scenery')+Object.keys(data.atlas.areas).map(k=>
  terrainBlock('map-'+k,k)+terrainBlock('foliage-'+k,'foliage-'+k)+terrainBlock('scenery-'+k,'scenery-'+k)).join('')
@@ -34,6 +35,7 @@ const fd=fs.openSync(tmp,'w')
 try{
  fs.writeFileSync(fd,before)
  if(fs.existsSync('wikily/cache/library.json')&&process.env.ARK_SKIP_LIBRARY!=='1')require('./wikily/pack.cjs')(fd)
+ skins.pack(fd)
  fs.writeFileSync(fd,after)
 }finally{fs.closeSync(fd)}
 fs.renameSync(tmp,file)

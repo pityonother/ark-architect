@@ -37,7 +37,7 @@ function preview(id){
  }
  return imageCache.get(id)
 }
-export function createGallery({esc,decode,presets,quick,hasSite,open,append,highlights,editions,makeEdition}){
+export function createGallery({esc,decode,presets,quick,hasSite,open,append,highlights,editions,makeEdition,cosmetics=false}){
  if(!byId('wk-index'))return null
  const {categories,labels,items,totals,date}=JSON.parse(strFromU8(decode('wk-index')))
  const levels=byId('wk-levels')?JSON.parse(strFromU8(decode('wk-levels'))):{}
@@ -226,7 +226,7 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
    (f.n>2000?'<div class="wkAlert">这份原件超过 2,000 件，建议在「地形 → 分段」拆分后再导出。</div>':'')+
    (f.hit<f.n?'<div class="wkAlert">'+fmt(f.n-f.hit)+' 件使用占位模型，原始数据已保留。</div>':'')+
    (statusLine?'<div class="wkTier">'+esc(statusLine)+'</div>':'')+
-   '<div class="wkMuted">使用基础建筑，保留染色。'+(mix?.from?'打开后可撤销一次恢复原搭配。':'')+'保存原件可备份作者文件。</div>'+
+   '<div id="wkSourceHint" class="wkMuted">使用基础建筑，保留染色。'+(mix?.from?'打开后可撤销一次恢复原搭配。':'')+'保存原件可备份作者文件。</div>'+
    (many?'<p class="wkMuted">每次打开一份。叠加时保留各自坐标，请核对位置与朝向。</p>':'')+
    (f.aliases>1?'<p class="wkMuted">'+f.aliases+' 个链接内容相同，已合并展示。</p>':''):''
   const mods=w.mods.length?'<details class="wkMods"><summary>'+esc(labels[w.label])+' · '+w.mods.length+' 项模组</summary>'+
@@ -239,9 +239,16 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
    '<div class="wkPair">'+pics+'</div>'+status+files+
    (f&&many?'<div class="wkFileName">'+esc(f.name)+'</div>':'')+info+controls+mods+fileInfo+'</div>'+
    (f?'<div class="wkActions">'+(hasSite()?'<label><input type="checkbox" id="wkKeep" '+(keep?'checked':'')+'> 沿用当前落点、朝向与高度</label>':'')+
+    (cosmetics&&mix?.skins?'<label title="只影响打开编辑和叠加，换材施工版沿用基础建筑"><input id="wkSkins" type="checkbox"> 保留原皮肤与混合材质 · '+fmt(mix.skins)+' 件皮肤</label>':'')+
     '<button class="primary" id="wkOpen">'+ico(FolderOpen)+(many?'打开第 '+f.order+' 份编辑':'打开编辑')+'</button>'+
     '<div><button id="wkAdd" title="按原坐标叠加到当前工程，可撤销">'+ico(CopyPlus)+'叠加到工程</button><button id="wkRaw" title="保存未修改的原始 JSON">'+ico(Download)+'保存原件</button></div>'+
     '<small id="wkHint" role="status">载入示例可撤销 · 作品归原作者所有</small></div>':'')
+  if(byId('wkSkins')){
+   const hint=byId('wkSourceHint'),initial=hint.textContent
+   byId('wkSkins').onchange=e=>{
+    hint.textContent=e.target.checked?'按原模板打开或叠加。未识别的皮肤保留记录，显示原建筑。换材施工版仍使用基础建筑。':initial
+   }
+  }
   if(many){
    byId('wkFile').value=f.hash
    byId('wkFile').onchange=e=>{state.hash=e.target.value;detail();byId('wkFile')?.focus()}
@@ -318,8 +325,9 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
    }
    const parsed=parseTemplate(strFromU8(bytes))
    if(parsed.entries.length!==f.n)throw Error('原件计数校验失败')
-   if(what==='wkAdd')append(parsed)
-   else open(parsed,token(w,f),keep&&hasSite())
+   const original=!!byId('wkSkins')?.checked
+   if(what==='wkAdd')append(parsed,original)
+   else open(parsed,token(w,f),keep&&hasSite(),original,original)
    mark(w);remember();dialog.close()
   }catch(e){
    byId('wkHint').textContent=e.message

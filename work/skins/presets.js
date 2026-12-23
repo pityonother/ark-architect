@@ -8,8 +8,14 @@ export const payload=e=>({skin:e.skin,skinId:e.skinId,skinVariant:e.skinVariant,
 export function identify(e){
  const p=e.skinData
  if(!p||Object.keys(p).length!==4||!['floatParams','stringParams','objectParams','nameParams'].every(k=>Array.isArray(p[k]))||
-   p.floatParams.length||p.objectParams.length||p.nameParams.length||p.stringParams.length>1||p.stringParams.some(x=>typeof x!=='string'))return null
- return JSON.stringify([family(e),e.skin,e.skinId,e.skinVariant,p.stringParams])
+   p.objectParams.length||p.nameParams.length||p.stringParams.length>1||p.stringParams.some(x=>typeof x!=='string'))return null
+ // One stock short-door state in the Steampunk kit carries two zero values.
+ // Keep those bytes distinct from the default. Do not guess other custom data.
+ if(p.floatParams.length&&!(p.floatParams.length===2&&p.floatParams.every(x=>x===0)&&
+   !p.stringParams.length&&e.skinId===0&&e.skinVariant===0&&e.variant==='None'&&
+   e.skin==='/Game/Packs/Steampunk/Structures/Tileset/StructureSkin_Tileset_Steampunk.StructureSkin_Tileset_Steampunk_C'&&
+   e.structure==='/Game/PrimalEarth/Structures/Tileset/DoorShort/Door_Short_Wood.Door_Short_Wood_C'))return null
+ return JSON.stringify([family(e),e.skin,e.skinId,e.skinVariant,p.stringParams,p.floatParams])
 }
 export function registry(list,db){
  const all=new Map(),byHost=new Map()
