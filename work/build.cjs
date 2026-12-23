@@ -1,6 +1,7 @@
 const fs=require('fs'),z=require('zlib'),es=require('esbuild')
 process.chdir(__dirname)
-const read=p=>fs.readFileSync(p,'utf8'),json=p=>JSON.parse(read(p))
+// Identical output for a Windows worktree and an LF-only archive.
+const read=p=>fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n'),json=p=>JSON.parse(fs.readFileSync(p,'utf8'))
 const ids=['405','2054','1459','452','452b']
 const data={materials:json('materials/library.json'),catalog:json('snap/catalog.json'),examples:ids.map(k=>json('template-'+k.replace('b','')+'-building-'+Number(k.endsWith('b'))+'.json')),pics:ids.slice(0,4).map(i=>'data:image/avif;base64,'+fs.readFileSync(i+'.avif').toString('base64')),meshes:fs.existsSync('mesh/meshes.json')?json('mesh/meshes.json'):{}}
 data.catalog.collision=json('collision/shapes.json')

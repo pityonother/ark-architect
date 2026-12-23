@@ -33,9 +33,24 @@ def obj(key):
     if not re.fullmatch('[a-f0-9]{64}',key):raise ValueError('Invalid checksum')
     return checked(BUCKET,key[:2]+'/'+key[2:])
 
+def module_data():
+    # Include JSON dependencies imported through the JS graph, not only
+    # build.cjs's explicit reads. Never copy arbitrary untracked files.
+    query="""const m=require('esbuild').buildSync({entryPoints:['src/app.js'],bundle:true,
+        write:false,metafile:true,format:'iife',target:'chrome109'})
+    console.log(JSON.stringify(Object.keys(m.metafile.inputs).filter(
+        p=>!p.includes('node_modules/')&&p.endsWith('.json'))))"""
+    observed=set(json.loads(subprocess.check_output(['node','-e',query],cwd=WORK)))
+    allowed={'paint/palette.json','paint/regions.json','paint/skins.json',
+             'tiers/placement.json','tiers/witnesses.json'}
+    if observed-allowed:
+        raise ValueError('New bundled data needs review: '+', '.join(sorted(observed-allowed)))
+    return sorted(observed)
+
 def inputs(profile):
     # An explicit allowlist of the local assets read by build.cjs and its packs.
     yield ROOT/'outputs/ARK-Architect.html'
+    for name in module_data():yield WORK/name
     if profile!='baseline':
         for name in ('Open.html','Garden.html'):
             yield ROOT/'outputs/SkinStudio'/name
@@ -128,7 +143,7 @@ def verify(version,live=False):
     print('VERIFIED',version, 'live' if live else 'backup',len(m['files']),m['source'])
 
 def restore(version,dest,app_only=False):
-    target=STORE/'restores'/tag(dest)
+    target=checked(STORE,'restores/'+tag(dest))
     if target.exists():raise FileExistsError('Choose a new restore directory')
     verify(version)
     target.mkdir(parents=True)

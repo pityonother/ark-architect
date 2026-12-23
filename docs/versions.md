@@ -16,7 +16,8 @@
 ## 已建立的版本
 
 - `baseline-offline` 保存接入本机皮肤库前的代码和对应应用。
-- `v1.0.0` 保存第一版皮肤库、装饰箱、试摆庭院和本机数据管理。两版各有同名的本机快照，清单记录源码提交、相对路径、文件大小和 SHA-256，皮肤版还记录覆盖统计。
+- `v1.0.0` 保存首个皮肤库、装饰箱、试摆庭院和本机数据管理版本。该快照和基线快照可直接恢复成品，初始清单没有包含经 JS 模块引入的 5 份染色与放置数据。
+- **`v1.0.1` 推荐用于完整恢复**。修正清单遗漏，打包时统一文本换行。创建快照时会遍历前端模块依赖并检查新增的 JSON。清单记录源码提交、相对路径、文件大小、SHA-256 和皮肤覆盖统计。
 
 ## 查看和恢复
 
@@ -24,17 +25,17 @@
 
 ```powershell
 python -B tools/local_data.py list
-python -B tools/local_data.py verify v1.0.0
-python -B tools/local_data.py verify v1.0.0 --live
-python -B tools/local_data.py restore v1.0.0 preview-copy --app-only
-python -B tools/local_data.py restore v1.0.0 build-copy
+python -B tools/local_data.py verify v1.0.1
+python -B tools/local_data.py verify v1.0.1 --live
+python -B tools/local_data.py restore v1.0.1 preview-copy --app-only
+python -B tools/local_data.py restore v1.0.1 build-copy
 ```
 
 `--app-only` 只恢复成品和两个浏览器入口。完整恢复会把可复现离线构建的输入写入 `work/`，不含模组原件、源码、依赖目录或个人工程。可在完整恢复目录中解包同版本的源码并执行以下命令。恢复目录应保持本机私有。
 
 ```powershell
-git archive --format=zip -o local-data/v1-code.zip v1.0.0
-Expand-Archive -LiteralPath local-data/v1-code.zip -DestinationPath local-data/restores/build-copy
+git archive --format=zip -o local-data/v1.0.1-code.zip v1.0.1
+Expand-Archive -LiteralPath local-data/v1.0.1-code.zip -DestinationPath local-data/restores/build-copy
 Set-Location local-data/restores/build-copy/work
 npm.cmd ci
 npm.cmd ci --prefix ./mesh
@@ -60,13 +61,13 @@ Set-Location ..
 python -B tools/test_project_history.py
 ```
 
-完整刷新只读本机可访问的静态数据，跳过受保护或无法读取的资源。更新程序先在候选文件上做检查，再切换主 HTML。提交前检查 `git status` 和 `git diff --cached --stat`，只添加明确需要的文件。发布时使用未占用的版本号，提交源码并打标签，为同一个标签创建本机快照，再将提交和标签推送到私有仓库。例如下一次以 `v1.0.1` 发布时，提交后可运行以下命令。
+完整刷新只读本机可访问的静态数据，跳过受保护或无法读取的资源。更新程序先在候选文件上做检查，再切换主 HTML。提交前检查 `git status` 和 `git diff --cached --stat`，只添加明确需要的文件。发布时使用未占用的版本号，提交源码并打标签，为同一个标签创建本机快照，再将提交和标签推送到私有仓库。例如下一次以 `v1.0.2` 发布时，提交后可运行以下命令。
 
 ```powershell
-git tag -a v1.0.1 -m "ARK Architect v1.0.1"
-python -B tools/local_data.py snapshot v1.0.1 --rev v1.0.1
-python -B tools/local_data.py verify v1.0.1 --live
-git push --atomic origin main refs/tags/v1.0.1
+git tag -a v1.0.2 -m "ARK Architect v1.0.2"
+python -B tools/local_data.py snapshot v1.0.2 --rev v1.0.2
+python -B tools/local_data.py verify v1.0.2 --live
+git push --atomic origin main refs/tags/v1.0.2
 ```
 
 归档工程可以双击 `outputs/SkinStudio/Archive.cmd`，也可运行 `python -B tools/project_history.py "工程文件的路径.arkwork"`。归档器逐字节保留文件，不改模板或游戏存档。
