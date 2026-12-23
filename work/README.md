@@ -4,7 +4,7 @@
 
 参见 [桌面版快速入门](../docs/desktop.md)、[皮肤与装饰箱](../docs/skin-studio.md) 和 [本机数据恢复](../docs/versions.md)。主编辑器按 K 打开本机皮肤库。
 
-开发需要 Windows x64、.NET 10 SDK、WebView2、Node 24、Python 3.12 或以上、Playwright 和本机数据。先在 work 运行 `npm.cmd ci`，随后回到仓库根目录。构建脚本会锁定还原 NuGet 依赖。默认只生成候选版本，添加 `--install` 才会切换正式程序。
+开发需要 Windows x64、.NET 10 SDK、WebView2、Node 24、Python 3.12 或以上、Chrome、Edge 和本机数据。先在 work 运行 `npm.cmd ci` 和 `python -m pip install -r requirements-desktop.txt`，随后回到仓库根目录。构建脚本会锁定还原 NuGet 依赖。默认只生成候选版本，添加 `--install` 才会切换正式程序。
 
 ```powershell
 python -B tools/desktop_build.py --verify-v1
@@ -17,6 +17,22 @@ python -B test_ui.py
 ```
 
 手头只有 V2 资源时用 `--from-library <索引与资源包所在目录>`，跳过 V1 对照和原始素材打包。测试入口为独立工作目录，默认运行程序不会开启调试端口。桌面版和离线单页共用视口、模板锤解析、换材、地形和施工规则。重建 V2 无需运行单页构建入口。
+
+### 重跑桌面版验证
+
+在仓库根目录使用已安装的正式程序和保留的 V1.0.1 单页。性能测试以新进程交替启动，避免与缩略图全量检查、游戏或其他图形工作同时运行。报告工具只在本机复制画面和两份示例展示页，运行前要完成集成测试。
+
+```powershell
+$env:ARK_V2_EXE=(Resolve-Path 'outputs/ARK-Architect-V2/ARK Architect.exe').Path
+python -B tools/verify_desktop.py outputs/ARK-Architect-V2 --v1 outputs/ARK-Architect.html --save work/output/desktop/resource-validation.json
+python -B work/desktop/integration.py
+python -B work/desktop/resilience.py
+python -B work/desktop/benchmark.py --trials 5
+python -B tools/desktop_review.py
+python -B work/desktop/review_test.py
+```
+
+性能数据见本机 `outputs/V2-Review/对照报告.html`。视口对比取第一轮截图。首帧在加载层撤去两个动画帧后记录。内存按隔离进程树统计，程序自身和渲染进程分别呈现。大资源的读取量只统计桌面资源包，不含启动时校验的 SQLite 索引。
 
 ## 旧版单页
 

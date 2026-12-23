@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>桌面版升级对照 · 方舟建筑工坊</title>
+<style>
+:root{color-scheme:dark;--bg:#0d171f;--panel:#14232d;--text:#edf6f7;--sub:#9cb5c4;--line:#2d4351;--mint:#76e1cc;--mono:Consolas,'SFMono-Regular',monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.65 'Segoe UI','Microsoft YaHei UI',sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{width:min(1180px,92%);margin:auto}
+header{border-bottom:1px solid var(--line)}
+header .wrap,.row,nav,.mark,.frame-note,.chart-label{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header .wrap{min-height:68px;flex-wrap:wrap;padding:12px 0}
+.mark{gap:10px;font-weight:650;font-size:15px}.mark svg{color:var(--mint)}
+nav{font-size:13px;gap:22px;flex-wrap:wrap}nav a{color:#c4dce5}
+main{padding-top:28px}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(24px,2.35vw,36px);letter-spacing:-.6px;line-height:1.3}
+h2{font-size:21px;line-height:1.4}
+h3{font-size:16px}
+.eyebrow{font:600 11px/1.4 var(--mono);letter-spacing:.14em;color:var(--mint);margin-bottom:9px}
+.sub{color:var(--sub);font-size:13px}
+.lead{margin:8px 0 21px;color:#bed0db}
+.switches{display:flex;border-bottom:1px solid var(--line);gap:24px;overflow:auto}
+button{color:var(--sub);font:inherit;cursor:pointer;white-space:nowrap;background:none;border:none;border-bottom:2px solid transparent;padding:11px 1px}
+button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);font-weight:600}button:hover{color:white}
+button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+section{margin-top:35px}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(385px,1fr);gap:32px;margin-top:23px;align-items:start}
+.visual{border:1px solid var(--line);position:relative;background:#162432;aspect-ratio:998/849;overflow:hidden;border-radius:10px;--x:50%}
+.visual img,.visual input{position:absolute;inset:0;width:100%;height:100%;display:block}
+.visual img{object-fit:contain}
+.visual #after{clip-path:inset(0 0 0 var(--x))}
+.visual input{appearance:none;margin:0;opacity:0;cursor:ew-resize;z-index:4}
+.visual:focus-within{outline:2px solid var(--mint)}
+.badge{position:absolute;top:16px;padding:4px 10px;border-radius:5px;background:#0d1926e8;border:1px solid #8cb3c14a;color:#d3dde4;font-size:12px}
+.badge.old{left:16px}.badge.new{right:16px;color:var(--mint)}
+.line{position:absolute;top:0;bottom:0;left:var(--x);border-left:1px solid #b1f7ed;pointer-events:none}
+.line:after{content:"‹　›";position:absolute;left:0;top:50%;transform:translate(-50%,-50%);background:var(--mint);color:var(--bg);border-radius:50%;text-align:center;width:36px;height:36px;line-height:33px;font-weight:bold;box-shadow:0 1px 12px #04142177;white-space:nowrap}
+.frame-note{font-size:12px;color:var(--sub);margin:9px 0 0;flex-wrap:wrap;gap:6px}
+.side{padding:5px 0}
+.legend{display:flex;gap:15px;color:var(--sub);font-size:12px}
+.legend span:before{content:'';display:inline-block;margin-right:7px;width:8px;height:8px;border-radius:2px;background:#7996af}
+.legend span:last-child:before{background:var(--mint)}
+.chart{padding:19px 0 20px;border-bottom:1px solid var(--line)}
+.chart-label{align-items:baseline;margin-bottom:12px}
+.chart-label b{font-size:15px}
+.gain{color:var(--mint);font-weight:600}
+.bar-row{display:grid;grid-template-columns:24px 1fr 100px;gap:12px;align-items:center;font:13px/1.65 var(--mono);color:#c4d5e0;margin:5px 0}
+.track{height:8px;background:#223846;border-radius:3px;overflow:hidden}
+.bar{height:100%;background:#7996af;border-radius:3px}
+.bar-row:last-child .bar{background:var(--mint)}
+.bar-row:last-child{color:var(--mint)}
+.bar-row span:last-child{text-align:right;white-space:nowrap;font-weight:600}
+.readout{margin-top:20px;background:var(--panel);border-radius:9px;padding:17px 19px;border:1px solid var(--line)}
+.readout b{font:600 25px var(--mono);color:var(--mint);display:block;margin:4px 0 8px}
+.sheet{overflow:auto;margin:17px 0 12px;border:1px solid var(--line);border-radius:9px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:13px 16px;text-align:right;white-space:nowrap}
+td{font-family:var(--mono)}th{background:#162631;color:#b4c9d4;font-weight:500;font-size:13px}
+td:first-child,th:first-child{text-align:left;font-family:inherit}td.hi{color:var(--mint)}
+tbody tr:last-child td{border-bottom:none}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.tiles article{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:19px 22px}
+.tiles p{color:#c1d3de;margin-top:8px}
+.tiles strong{color:var(--mint);font-family:var(--mono)}
+.signals{margin:36px 0 28px;padding:23px 0;border-block:1px solid var(--line)}
+.signals p{font-size:13px;color:#b4c9d4;line-height:1.85;margin-top:9px}
+footer{display:flex;justify-content:space-between;gap:14px;padding-bottom:42px;flex-wrap:wrap}
+footer nav{gap:15px}
+@media(max-width:900px){.grid{grid-template-columns:1fr;gap:14px}.tiles{grid-template-columns:1fr}.visual{max-height:68vh;margin:auto}.switches{gap:18px}.side{padding-top:12px}.chart{padding-block:15px}}
+@media(max-width:560px){.wrap{width:92%}header nav{gap:14px}.lead{font-size:13px}.row{flex-wrap:wrap;gap:6px}main{padding-top:22px}.bar-row{gap:8px}.legend{gap:11px}.tiles article{padding:17px}.visual{max-height:none}}
+@media(max-width:760px){
+ .sheet{overflow:visible;border:0}
+ thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ table,tbody{display:block}
+ tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:9px;padding:10px 15px 13px;margin-bottom:10px}
+ tbody td{display:block;text-align:left;border:0;padding:6px 1px 0}
+ tbody td:first-child,tbody td:last-child{grid-column:span 2}
+ tbody td:first-child{padding:1px 1px 7px;border-bottom:1px solid var(--line);font-weight:600}
+ tbody td:not(:first-child):before{content:attr(data-label);display:block;color:var(--sub);font:12px/1.6 'Microsoft YaHei UI',sans-serif}
+}
+</style></head>
+<body>
+<header><div class="wrap"><div class="mark"><svg width="28" height="28" fill="none" viewBox="0 0 28 28" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 9 14 3 26 9 14 15Z" fill="#76e1cc22"/><path d="M2 14 14 20 26 14M2 19 14 25 26 19"/></svg>ARK Architect</div><nav><a href="#numbers">实测数据</a><a href="workspace.png">查看工作区</a><a href="steampunk.html">小屋三维展示 ↗</a><a href="garden.html">庭院三维展示 ↗</a></nav></div></header>
+<main class="wrap">
+<div class="eyebrow">WINDOWS　 /　1.0.1 → 2.0.0</div>
+<h1>桌面版升级对照</h1>
+<p class="lead" id="lead"></p>
+<div class="switches" id="tabs" role="group" aria-label="切换对照场景"></div>
+<div class="grid">
+<figure><div class="visual" id="visual">
+<img id="before" alt="原版视口截图"><img id="after" alt="桌面版视口截图">
+<span class="badge old">V1　原版</span><span class="badge new">V2　桌面版</span>
+<div class="line"></div><input type="range" aria-label="拖动对照两版视口" id="slider" value="50" min="0" max="100">
+</div>
+<figcaption class="frame-note"><span>拖动分界线查看同一视角</span><span id="compare"></span></figcaption>
+</figure>
+<div class="side">
+<div class="row"><h2 id="scene"></h2><div class="legend"><span>原版</span><span>桌面版</span></div></div>
+<div id="charts"></div>
+<div class="readout"><div class="sub">本场景从 V2 资源包读取</div><b id="loaded"></b><p id="detail" class="sub"></p></div>
+</div>
+</div>
+<section id="numbers">
+<h2>四个场景的启动与内存</h2>
+<div class="sheet"><table><thead><tr><th>工程</th><th>原版启动</th><th>桌面版启动</th><th>原版内存</th><th>桌面版内存</th><th>桌面版读取资源</th></tr></thead><tbody id="results"></tbody></table></div>
+<p class="sub">表内启动包含进程初始化，内存取整个应用进程树的私有内存。每个场景点击上方名称可查看渲染进程数据及画面对照。</p>
+<div class="tiles">
+<article><h3>从默认庭院打开带皮肤的小屋</h3><p id="gallery"></p><p id="house"></p></article>
+<article><h3>本机安装占用</h3><p id="disk"></p><p id="saving"></p></article>
+</div>
+</section>
+<section class="signals">
+<h2>怎样读这份结果</h2>
+<p id="machine"></p>
+<p>从启动新进程计时，至编辑器移除加载层后两个动画帧。这个指标反映初始画面出现的时间，贴图可能仍在陆续加载。等待贴图队列归零并再等 1.5 秒后，采样三次进程私有内存并取中位数，不计独立显存。两端都使用隔离的测试配置。V1 由自动化工具启动无界面 Edge，V2 由 Windows 桌面程序启动 WebView2。没有清空系统文件缓存。</p>
+<p>每次都比对模板锤建筑数据和显卡。图片取第一轮同尺寸画布的无损截图。逐像素差值按 8 位 RGBA 计算。资源读取量仅统计桌面程序从二进制包取出的字节，不含 EXE、网页脚本、SQLite 索引、缓存和磁盘预读。安装包统计不包含系统运行时、历史版本、个人工程或开发目录。</p>
+<p>第一次打开示例库以第一页 24 个条目出现、首张缩略图就绪并显示两帧为准。打开 #212 从点击开始，直至 615 件载入且程序报告的贴图队列清空后两帧，另核对 570 件皮肤。两次操作均在新进程首次打开默认工程后执行，不含搜索输入耗时。</p>
+<p>数据核对覆盖旧版全部资源块、模板字段和模型字节。画面对照聚焦这四个工程，皮肤卡检查着重空白、异常黑影和边缘裁切。结果不代表所有场景逐像素相同，也不验证游戏内的自动建造。</p>
+</section>
+<footer><span class="sub">方舟建筑工坊　/　本机离线验证</span><nav><a href="performance.json">全部测量记录</a><a href="resources.json">资源比对</a><a href="checksums.json">文件校验清单</a></nav></footer>
+</main>
+<script>
+const d=@@RESULTS@@
+const el=k=>document.getElementById(k)
+const names={starter:'棱光庭院',steampunk:'蒸汽朋克小屋',garden:'翼影庭院',empty:'空工程'}
+const counts={starter:351,steampunk:615,garden:62,empty:0}
+const fmt=(n,d=0)=>n.toLocaleString('zh-CN',{maximumFractionDigits:d,minimumFractionDigits:d})
+const secs=n=>fmt(n/1000,2)+' 秒', mib=n=>fmt(n/1048576,2)+' MiB',mem=n=>fmt(n,1)+' MiB'
+const drop=(v,k)=>fmt(100*(1-v.V2[k]/v.V1[k]),1)+'%'
+function draw(scene){
+ const v=d.scenes[scene],s=v.visual
+ for(const b of el('tabs').children)b.setAttribute('aria-pressed',b.dataset.key===scene)
+ el('scene').textContent=names[scene]+' · '+counts[scene]+' 件'
+ el('before').src='V1-'+scene+'.png'
+ el('after').src='V2-'+scene+'.png'
+ el('compare').textContent=s.identical?'两版首轮像素一致':fmt(s.different)+' 个像素有差异，最大差值 '+s.maxDelta+' / 255'
+ el('charts').innerHTML=[['launchMs','启动至初始画面',secs],['totalMiB','全部进程私有内存',mem],['rendererMiB','主渲染进程私有内存',mem]].map(([k,title,f])=>{
+  const max=Math.max(v.V1[k],v.V2[k])
+  return '<div class="chart"><div class="chart-label"><b>'+title+'</b><span class="gain">减少 '+drop(v,k)+'</span></div>'+
+   ['V1','V2'].map(id=>'<div class="bar-row"><span>'+id+'</span><div class="track"><div class="bar" style="width:'+v[id][k]/max*100+'%"></div></div><span>'+f(v[id][k])+'</span></div>').join('')+'</div>'
+ }).join('')
+ el('loaded').textContent=mib(v.V2.bytes)
+ el('detail').textContent='使用 '+fmt(v.distinct)+' / '+fmt(d.assets)+' 项资源。桌面版 '+d.trials+' 次启动用时在 '+secs(v.V2.range[0])+' 到 '+secs(v.V2.range[1])+' 之间。'
+}
+for(const k of Object.keys(names)){
+ const b=document.createElement('button')
+ b.textContent=names[k];b.dataset.key=k;b.onclick=()=>draw(k)
+ el('tabs').append(b)
+ const v=d.scenes[k],tr=document.createElement('tr')
+ for(const [i,value] of [names[k],secs(v.V1.launchMs),secs(v.V2.launchMs),mem(v.V1.totalMiB),mem(v.V2.totalMiB),mib(v.V2.bytes)].entries()){
+  const cell=document.createElement('td');cell.textContent=value;cell.dataset.label=document.querySelectorAll('thead th')[i].textContent
+  if(i===2||i===4)cell.className='hi'
+  tr.append(cell)
+ }
+ el('results').append(tr)
+}
+el('slider').oninput=()=>el('visual').style.setProperty('--x',el('slider').value+'%')
+const starter=d.scenes.starter
+el('lead').textContent='同一台电脑，四个工程，共 '+d.trials*8+' 次启动。默认庭院的启动时间缩短了 '+drop(starter,'launchMs')+'，全部进程私有内存降低了 '+drop(starter,'totalMiB')+'。'
+const speed=(name,key)=>name+'用时从 '+starter.V1[key]+' 毫秒变为 <strong>'+starter.V2[key]+' 毫秒</strong>。'
+el('gallery').innerHTML=speed('首次打开示例库','galleryMs')+'V2 在此时加载作品索引和施工版本资料。'
+el('house').innerHTML=speed('载入小屋 #212','open212Ms')
+el('disk').innerHTML='原版单页为 '+mib(d.v1)+'。V2 程序目录为 <strong>'+mib(d.desktop)+'</strong>，独立资源库为 <strong>'+mib(d.lib)+'</strong>。'
+el('saving').innerHTML='两者合计 '+mib(d.desktop+d.lib)+'，减少 '+fmt(100*(1-(d.desktop+d.lib)/d.v1),1)+'%。'+fmt(d.assets)+' 项资源共用 '+fmt(d.objects)+' 块数据。'
+const device=d.gpu.split(', ')[1]?.split(' (0x')[0]||d.gpu
+el('machine').textContent='本机使用 '+device+'，Edge 与 WebView2 的版本号为 '+d.engine+'。每个场景两版各启动 '+d.trials+' 次，轮换启动顺序，表格取各自的中位数。'
+draw('starter')
+</script>
+</body></html>
