@@ -1,6 +1,24 @@
 # ARK Architect 方舟建筑工坊
 
-最新版见 [皮肤与装饰箱](../docs/skin-studio.md) 和 [本机数据恢复](../docs/versions.md)。主编辑器按 K 打开本机皮肤库。程序运行、资源刷新和源码开发使用不同的依赖。
+## 2.0 桌面版
+
+参见 [桌面版快速入门](../docs/desktop.md)、[皮肤与装饰箱](../docs/skin-studio.md) 和 [本机数据恢复](../docs/versions.md)。主编辑器按 K 打开本机皮肤库。
+
+开发需要 Windows x64、.NET 10 SDK、WebView2、Node 24、Python 3.12 或以上、Playwright 和本机数据。先在 work 运行 `npm.cmd ci`，随后回到仓库根目录。构建脚本会锁定还原 NuGet 依赖。默认只生成候选版本，添加 `--install` 才会切换正式程序。
+
+```powershell
+python -B tools/desktop_build.py --verify-v1
+python -B tools/verify_desktop.py work/output/desktop/publish --v1 outputs/ARK-Architect.html
+$env:ARK_V2_EXE=(Resolve-Path 'work/output/desktop/publish/ARK Architect.exe').Path
+python -B work/desktop/integration.py
+$env:ARK_RUN_DESKTOP='1'
+Set-Location work
+python -B test_ui.py
+```
+
+手头只有 V2 资源时用 `--from-library <索引与资源包所在目录>`，跳过 V1 对照和原始素材打包。测试入口为独立工作目录，默认运行程序不会开启调试端口。桌面版和离线单页共用视口、模板锤解析、换材、地形和施工规则。重建 V2 无需运行单页构建入口。
+
+## 旧版单页
 
 这份代码配合本机 Windows 版 ASA DevKit 101.4.350.866339 使用。日常直接用 Edge 或 Chrome 打开交付的 ARK-Architect.html。文件包含本机模型的简化预览、原始 UV 和部分网格的第二套 UV、材质实例参数、压缩贴图、构件库、吸附记录、示例和参考图。无需安装服务，编辑、草稿和导出均在本地进行。模型缓存与参考图用于本机对照。
 

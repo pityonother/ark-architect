@@ -49,6 +49,23 @@ def module_data():
 
 def inputs(profile):
     # An explicit allowlist of the local assets read by build.cjs and its packs.
+    if profile=='desktop':
+        from desktop_build import FILES,PAIR,LIVE,THUMBS,LIBS
+        from verify_desktop import library_of
+        for src in inputs('all'):
+            if src.is_relative_to(WORK):yield src
+        thumbnails=read(THUMBS/'index.json')
+        yield THUMBS/'index.json'
+        for thumb in sorted(set(thumbnails.values())):
+            if not re.fullmatch('[a-f0-9]{24}',thumb):raise ValueError('Invalid thumbnail ID')
+            yield THUMBS/(thumb+'.webp')
+        for name in FILES:yield LIVE/name
+        active=library_of(LIVE)
+        if active.parent!=LIBS or not re.fullmatch('[a-f0-9]{24}',active.name):
+            raise ValueError('Unexpected resource location')
+        if digest(active/'catalog.db')[:24]!=active.name:raise ValueError('Invalid library revision')
+        for name in PAIR:yield active/name
+        return
     yield ROOT/'outputs/ARK-Architect.html'
     for name in module_data():yield WORK/name
     if profile!='baseline':
@@ -123,7 +140,11 @@ def save(version,profile,rev):
             stored+=size
         if dest.stat().st_size!=size:raise IOError('Object length mismatch')
         records[key]=[sha,size]
-    if profile!='baseline':
+    if profile=='desktop':
+        from desktop_build import LIVE
+        import verify_desktop
+        manifest['coverage']=verify_desktop.verify(verify_desktop.library_of(LIVE))
+    elif profile!='baseline':
         manifest['coverage']=read(WORK/('output/skins/index/'+profile+'-validation.json'))['stats']
     path.parent.mkdir(parents=True,exist_ok=True)
     with path.open('x',encoding='utf8') as fp:json.dump(manifest,fp,ensure_ascii=False,indent=1)
@@ -148,9 +169,12 @@ def restore(version,dest,app_only=False):
     verify(version)
     target.mkdir(parents=True)
     count=0
-    for k,(sha,size)in get(version)['files'].items():
-        if app_only and not k.startswith('outputs/'):continue
-        if not k.startswith(('work/','outputs/')):raise ValueError('Not an application asset')
+    manifest=get(version)
+    for k,(sha,size)in manifest['files'].items():
+        library=manifest['profile']=='desktop' and re.fullmatch(
+            r'local-data/libraries/[a-f0-9]{24}/(catalog\.db|resources\.pack)',k)
+        if app_only and not library and not k.startswith('outputs/'):continue
+        if not library and not k.startswith(('work/','outputs/')):raise ValueError('Not an application asset')
         out=checked(target,k)
         out.parent.mkdir(parents=True,exist_ok=True)
         with obj(sha).open('rb') as fp,out.open('xb') as dst:shutil.copyfileobj(fp,dst,length=2**20)
@@ -162,7 +186,7 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     task=cli.add_subparsers(dest='action',required=True)
     task.add_parser('list')
-    s=task.add_parser('snapshot');s.add_argument('version');s.add_argument('--profile',default='all',choices=['all','decor','baseline']);s.add_argument('--rev',default='HEAD')
+    s=task.add_parser('snapshot');s.add_argument('version');s.add_argument('--profile',default='all',choices=['all','decor','baseline','desktop']);s.add_argument('--rev',default='HEAD')
     v=task.add_parser('verify');v.add_argument('version');v.add_argument('--live',action='store_true')
     r=task.add_parser('restore');r.add_argument('version');r.add_argument('name');r.add_argument('--app-only',action='store_true')
     a=cli.parse_args()

@@ -5,6 +5,8 @@
 | 位置 | 用途 | 恢复方式 |
 | --- | --- | --- |
 | 私有仓库的 `main` 与版本标签 | 编辑器源码、提取器、测试、依赖锁定文件、操作说明 | 在新目录检出标签 |
+| `outputs/ARK-Architect-V2/` 与 `local-data/libraries/` | Windows 桌面程序及配套资源索引和二进制包 | 从同版桌面快照一并恢复 |
+| `local-data/desktop-workspace/` | 个人工程历史，独立于程序和资源 | 关闭桌面应用后另行备份整目录，重要工程请另存 |
 | `outputs/ARK-Architect.html` | 可直接运行的离线主程序 | 从同版快照恢复 |
 | `work/output/skins/` | 装饰箱数据、模组登记、简化模型、贴图和本地检查结果 | 使用本机资源刷新，或恢复该版本的必要构建输入 |
 | `local-data/objects/`、`versions/` | 以 SHA-256 去重的本机构建输入与成品、版本清单 | 按清单校验并还原到全新目录 |
@@ -17,9 +19,23 @@
 
 - `baseline-offline` 保存接入本机皮肤库前的代码和对应应用。
 - `v1.0.0` 保存首个皮肤库、装饰箱、试摆庭院和本机数据管理版本。该快照和基线快照可直接恢复成品，初始清单没有包含经 JS 模块引入的 5 份染色与放置数据。
-- **`v1.0.1` 推荐用于完整恢复**。修正清单遗漏，打包时统一文本换行。创建快照时会遍历前端模块依赖并检查新增的 JSON。清单记录源码提交、相对路径、文件大小、SHA-256 和皮肤覆盖统计。
+- **`v1.0.1` 可完整恢复单页版**。修正清单遗漏，打包时统一文本换行。创建快照时会遍历前端模块依赖并检查新增的 JSON。清单记录源码提交、相对路径、文件大小、SHA-256 和皮肤覆盖统计。
+- **`v2.0.0` 可配套恢复桌面程序和资源**。桌面版完整快照另含基础缩略图和原始构建输入。旧版 HTML 继续用 v1.0.1 恢复。个人草稿、收藏和历史版本不会进入程序发布快照。
 
-## 查看和恢复
+## 桌面版
+
+以下操作在仓库根目录执行。恢复结果位于 `local-data/restores/desktop-copy/`，目录内的程序通过相对路径找到同版资源。完整重建另需同一提交的源码和依赖。恢复目录内没有开发工具时请勿运行资源刷新。
+
+```powershell
+python -B tools/local_data.py verify v2.0.0
+python -B tools/local_data.py verify v2.0.0 --live
+python -B tools/local_data.py restore v2.0.0 desktop-copy --app-only
+python -B tools/verify_desktop.py local-data/restores/desktop-copy/outputs/ARK-Architect-V2
+```
+
+发布新版本时，在确认源码提交与正式程序相符之后执行 `python -B tools/local_data.py snapshot <新版本> --profile desktop --rev <提交或标签>`。程序安装包不含用户作品。工作区历史保存于 SQLite，浏览器收藏另存于 WebView2 用户目录。用「存工程」另外备份重要设计。详见 [桌面版快速入门](desktop.md)。
+
+## 单页版查看和恢复
 
 在项目根目录运行。恢复目标是 `local-data/restores/` 下的新目录，若已存在会停止，原程序和工程不会被覆盖。
 
