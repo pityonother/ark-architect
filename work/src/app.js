@@ -792,8 +792,16 @@ canvas.addEventListener('pointermove',ev=>{
   Object.assign($('boxSelect').style,{display:'block',left:(Math.min(boxStart.x,ev.clientX)-r.left)+'px',top:(Math.min(boxStart.y,ev.clientY)-r.top)+'px',width:Math.abs(ev.clientX-boxStart.x)+'px',height:Math.abs(ev.clientY-boxStart.y)+'px'})
   return
  }
- if(ev.buttons){txt('hint','');return}
- lastEv=ev;if(!waiting){waiting=true;requestAnimationFrame(()=>{waiting=false;if(lastEv)hover(lastEv)})}
+ if(ev.buttons){
+  if(ev.buttons&1&&start&&Math.hypot(ev.clientX-start.x,ev.clientY-start.y)>4)ignoreClick=true
+  if(hovering>=0){
+   hovering=-1;view.highlight(phase===null?selected:new Set(analysis.plan.batches[phase-1]||[]));refreshStatus()
+  }
+  if(lastEv&&tool!=='pick'){placement=null;view.preview([])}
+  lastEv=null;if($('hint').textContent)txt('hint','')
+  return
+ }
+ lastEv=ev;if(!waiting){waiting=true;requestAnimationFrame(()=>{waiting=false;if(lastEv&&!view.motion?.active)hover(lastEv)})}
 })
 canvas.addEventListener('pointerleave',()=>{lastEv=null;hovering=-1;view.preview([]);txt('hint','');view.highlight(phase===null?selected:new Set(analysis.plan.batches[phase-1]||[]));refreshStatus()})
 canvas.addEventListener('click',ev=>{
@@ -836,7 +844,7 @@ on('wire',()=>{view.wire=!view.wire;active('wire',view.wire);rebuild()})
 on('focus',()=>{active('focus',document.body.classList.toggle('wide'));view.measure();fit(view.mode)})
 $('slice').oninput=refilter
 on('sliceAll',()=>{if(phase!==null){resetStage();planning()}$('slice').value=$('slice').max;rebuild()})
-on('shot',()=>{view.render();canvas.toBlob(b=>download(b,'.png','image/png'))})
+on('shot',()=>{view.motion?.stop(false);view.render();canvas.toBlob(b=>download(b,'.png','image/png'))})
 function download(s,suffix,type='application/json'){
  let a=document.createElement('a'),url=URL.createObjectURL(new Blob([s],{type}))
  a.href=url;a.download=(t.name||'建筑').replace(/[\\/:*?"<>|]/g,'-')+suffix;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)

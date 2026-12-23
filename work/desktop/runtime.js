@@ -27,6 +27,11 @@ function send(action,options={}){
  })
 }
 const raw=new Map(),reading=new Map(),seen=new Map()
+let reporter
+function updateLoads(){
+ if(reporter)reporter(new Set([...reading.keys(),...parsing.keys()]).size)
+}
+function watchLoads(cb){reporter=cb;updateLoads()}
 const limit=48*1024*1024
 let size=0,inline=0
 const url=key=>{
@@ -56,8 +61,9 @@ async function binary(key){
    const res=await fetch(url(key))
    if(!res.ok)throw bad(key)
    return cache(key,new Uint8Array(await res.arrayBuffer()))
-  }finally{reading.delete(key)}
+  }finally{reading.delete(key);updateLoads()}
  })())
+ updateLoads()
  return reading.get(key)
 }
 // These indexes live as long as their corresponding panels. Inflate them off
@@ -74,8 +80,9 @@ async function prime(key){
    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
    const value=await new Response(stream).json()
    if(!parsed.has(key))parsed.set(key,value)
-  }finally{parsing.delete(key)}
+  }finally{parsing.delete(key);updateLoads()}
  })())
+ updateLoads()
  return parsing.get(key)
 }
 async function warm(keys){
@@ -186,7 +193,7 @@ async function start(){
   if(scene)await prepare(scene)
  }
  else{await warm(['sample-5']);await prepare(core.examples[5])}
- const api={core,draft,scope,storage,boot,url,read,binary,decode,json,warm,stats,send,mirror,prepare,terrain,skinLibrary,
+ const api={core,draft,scope,storage,boot,url,read,binary,decode,json,warm,stats,send,mirror,prepare,terrain,skinLibrary,watchLoads,
   native:!!native,attach:editor=>attachWorkspace(api,editor)}
  window.arkAssets=api
  const script=document.createElement('script');script.src='editor.js'

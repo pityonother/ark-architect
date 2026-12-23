@@ -21,15 +21,16 @@
 - `v1.0.0` 保存首个皮肤库、装饰箱、试摆庭院和本机数据管理版本。该快照和基线快照可直接恢复成品，初始清单没有包含经 JS 模块引入的 5 份染色与放置数据。
 - **`v1.0.1` 可完整恢复单页版**。修正清单遗漏，打包时统一文本换行。创建快照时会遍历前端模块依赖并检查新增的 JSON。清单记录源码提交、相对路径、文件大小、SHA-256 和皮肤覆盖统计。
 - **`v2.0.0` 可配套恢复桌面程序和资源**。桌面版完整快照另含基础缩略图和原始构建输入。旧版 HTML 继续用 v1.0.1 恢复。个人草稿、收藏和历史版本不会进入程序发布快照。
+- **`v2.0.1` 更新泰克屋檐与镜头预览**。界面和查看器采用新的发光遮罩，三张构件缩略图随资源库更新。与 2.0.0 使用同一个原生宿主。以下示例使用当前桌面版，若要还原首版，替换版本号并另选空目录名。
 
 ## 桌面版
 
 以下操作在仓库根目录执行。恢复结果位于 `local-data/restores/desktop-copy/`，目录内的程序通过相对路径找到同版资源。完整重建另需同一提交的源码和依赖。恢复目录内没有开发工具时请勿运行资源刷新。
 
 ```powershell
-python -B tools/local_data.py verify v2.0.0
-python -B tools/local_data.py verify v2.0.0 --live
-python -B tools/local_data.py restore v2.0.0 desktop-copy --app-only
+python -B tools/local_data.py verify v2.0.1
+python -B tools/local_data.py verify v2.0.1 --live
+python -B tools/local_data.py restore v2.0.1 desktop-copy --app-only
 python -B tools/verify_desktop.py local-data/restores/desktop-copy/outputs/ARK-Architect-V2
 ```
 

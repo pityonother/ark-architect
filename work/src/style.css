@@ -38,6 +38,24 @@ dialog{background:var(--panel);border:1px solid #3a5265;border-radius:13px;color
 #lookPanel[hidden]{display:none}#lookPanel .row{gap:4px}#lookPanel button:not(.iconbutton){border-color:#3f5667;flex:1;height:31px}#lookPanel label{display:grid;grid-template-columns:58px 1fr 39px;font-size:12px;color:#e3ebf5}
 #lookPanel input{width:100%}#lookPanel output{color:var(--sea);text-align:right;font-family:var(--mono)}
 #lookPanel small{line-height:1.65;color:var(--muted)}
+#lookPanel{max-height:calc(100% - 85px);overflow-y:auto;overscroll-behavior:contain;z-index:4;background:#101c27}
+#lookPanel>*{flex-shrink:0}
+#lookPanel>.row:first-child{position:sticky;top:-11px;background:#101c27;z-index:1;margin-top:-11px;padding:9px 0 5px}
+#lookPanel #lookClose{flex:none}
+#motionPrefs{padding-top:9px;border-top:1px solid var(--line);display:grid;gap:7px}
+#motionPrefs label{display:flex;align-items:center;gap:7px}
+#motionPrefs select{flex:1;min-width:0;height:28px;font-size:12px}
+#motionPrefs input[type=checkbox]{width:14px;height:14px;margin:0;accent-color:var(--sea)}
+#motionPrefs #motionInfo{color:var(--sea);font-variant-numeric:tabular-nums}
+#motionStatus{position:absolute;bottom:67px;left:15px;z-index:3;pointer-events:none;display:flex;align-items:center;gap:9px;padding:7px 12px;max-width:calc(100% - 86px);font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;color:#e2f5f5;background:#0b1b27f0;border:1px solid #3c5967;border-radius:7px;box-shadow:0 4px 14px #04142133}
+#motionStatus[hidden]{display:none}
+#motionStatus:before{content:'';width:7px;height:7px;flex:none;border-radius:50%;background:#70e0ca}
+#motionStatus[data-state=moving]:before{background:#86cdff}
+#motionStatus[data-state=loading]:before{background:none;border:2px solid #b2e4ff;border-bottom-color:transparent;animation:arkProgress .85s linear infinite}
+#motionStatus[data-state=warn]:before{background:#ffc886}
+@keyframes arkProgress{to{transform:rotate(1turn)}}
+@media(max-width:1100px){#lookPanel{max-height:calc(100% - 123px)}#motionStatus{bottom:112px;left:8px}}
+@media(prefers-reduced-motion:reduce){#motionStatus[data-state=loading]:before{animation:none}}
 #hint[data-warn=review],#hint[data-warn=conflict]{color:#ffd185;border-color:#946139}
 #hint[data-warn=conflict]{color:#ff9a8b}
 details.proof{margin:10px 0;font-size:12px}

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {bindDye} from './dye.js'
+import {useTekRegion,regionEmission} from './tek-emission.js'
 
 // Offline environment. Day and night sample local DevKit sky disks. Studio,
 // the lower hemisphere, the sun, exposure and projection are preview approximations.
@@ -45,17 +46,20 @@ export function environment(renderer, preset,skies) {
 export class Surfaces {
  constructor(view,lib){
   this.view=view;this.lib=lib;this.tex=new Map();this.loader=new T.TextureLoader();this.pending=0;this.failures=0
+  this.environments=new Map()
   view.canvas.dataset.pending='0';view.canvas.dataset.failures='0'
   this.quality=true;this.glow=1;this.glass=1;this.level=1;this.preset='studio'
  }
  track(){
   const state=this.view.canvas.dataset
   state.pending=++this.pending
+  this.view.motion?.loads(this.view.motion.cache,this.pending,this.failures)
   let closed=false
   return (ok=true)=>{
    if(closed)return
    closed=true;state.pending=--this.pending
    if(!ok)state.failures=++this.failures
+   this.view.motion?.loads(this.view.motion.cache,this.pending,this.failures)
   }
  }
  load(id,xy=[1,1],channel=0,srgb=false,tiling=1) {
@@ -110,7 +114,7 @@ export class Surfaces {
   if(d.kind==='tek'){
    mat.emissive=new T.Color(...(dyes[4]||d.Color4||[.155,.57,1]).slice(0,3))
    mat.userData.emit=(d.EmissiveAmount??.4)*6.5*(this.preset==='night'?2.4:1);mat.emissiveIntensity=mat.userData.emit*this.glow
-   mat.emissiveMap=this.load(d.emit,d.mapXY,uv)
+   mat.emissiveMap=useTekRegion(d)?this.load(d.mask,d.maskXY,d.maskUV&&a.uv1Offset!=null?1:0,!!d.maskSRGB):this.load(d.emit,d.mapXY,uv)
   }
   if(d.kind==='hex'){
    const night=this.preset==='night',power=night?d.night:d.day
@@ -119,6 +123,7 @@ export class Surfaces {
    mat.emissiveMap=this.load(d.emit,d.HexTilingMult.map(f=>1/f),0,false,d.DetailHexTiling*.61)
   }
   bindDye(mat,d,a,dyes,this.load.bind(this))
+  if(useTekRegion(d))regionEmission(mat)
   return mat
  }
  pane(d,locked,dyes=[]){
@@ -152,10 +157,9 @@ export class Surfaces {
   this.preset=preset
   const night=preset==='night',day=preset==='day'
   if(this.envName!==preset){
-   const old=this.env
-   this.env=environment(r,preset,this.lib.skies);this.envName=preset;scene.environment=this.env.map
+   if(!this.environments.has(preset))this.environments.set(preset,environment(r,preset,this.lib.skies))
+   this.env=this.environments.get(preset);this.envName=preset;scene.environment=this.env.map
    scene.background=preset==='studio'?null:this.env.sky
-   old?.dispose()
   }
   scene.environmentIntensity=day?.87:night?1.27:.85
   hemi.intensity=night?.39:day?.98:1.16;sun.intensity=night?.69:day?3.18:2.14
@@ -165,6 +169,7 @@ export class Surfaces {
   canvas.parentElement.dataset.light=preset
   this.view.grid.material.opacity=night?.13:day?.19:.18
   this.view.grid.material.color.set(day?0x5b7380:0xffffff)
-  this.view.draw(true)
+  // The cast geometry and light direction stay fixed when changing the sky.
+  this.view.draw()
  }
 }

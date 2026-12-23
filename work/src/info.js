@@ -1,4 +1,5 @@
 import {inspectPlacement,ruleOrigin} from '../snap/diagnostics.js'
+import {useTekRegion} from './tek-emission.js'
 
 const titles={
  'bRequiresSnapping':'要求吸附','bRequireFreePrimarySnappedStructure':'要求主吸附位空闲','bIsFoundation':'可作地基','bForcePlacingOnGround':'强制落地',
@@ -44,7 +45,8 @@ export function inspector(ui,view,entries,i,report,support){
    return '<span title="Color'+i+' · '+d['Color'+i].join(', ')+'" style="background:rgb('+rgb.join(',')+')"></span>'
   }).join('')
   const refs=[path,...d.parent,...d.sources].map(p=>'<code title="'+esc(p)+'">'+esc(last(p))+'</code>').join('')
-  return '<section><em>'+esc(kinds[d.kind])+'</em>'+values+(palette?'<div class="chan">'+palette+'</div>':'')+refs+'</section>'
+  return '<section><em>'+esc(kinds[d.kind])+'</em>'+values+(palette?'<div class="chan">'+palette+'</div>':'')+
+    (useTekRegion(d)?note('预览以分色贴图的第 5 区限制泰克发光，保留原有金属反射。'):'')+refs+'</section>'
  }).join('')
  const mapped=surfaces.filter(x=>x.d).length
  const mat=content?'<details id="materialSource" class="proof"><summary>材质槽与贴图 · '+mapped+' / '+surfaces.length+'</summary>'+content+note('显示 DevKit 实例参数。当前明暗、反射和透光由本地渲染器近似。')+'</details>':note('占位模型，无本机贴图')
@@ -67,12 +69,34 @@ export function lightingPanel(view,{on,$,active,rebuild,renderPanel}) {
  function resetModes(){
   view.pieceColors=false;active('pieces',false);view.wire=false;active('wire',false)
  }
- function refresh(){sf.lighting(sf.preset);sync();rebuild();renderPanel()}
- for(let k of modes)on(k,()=>{sf.preset=k;refresh()})
+ let swap=0
+ function refresh(recreate=true){
+  sf.lighting(sf.preset);sync()
+  if(recreate)rebuild()
+  renderPanel()
+ }
+ for(let k of modes)on(k,async()=>{
+  const version=++swap
+  view.motion?.finishLight()
+  if(sf.preset===k)return
+  if(globalThis.arkAssets?.binary&&sf.lib.skies?.[k]&&!sf.environments.has(k)){
+   try{await globalThis.arkAssets.binary('sky-'+k)}
+   catch(e){if(version===swap)alert(e.message);return}
+   if(version!==swap)return
+   await view.motion?.prepareLight(k)
+   if(version!==swap)return
+  }
+  const recreate=k==='night'||sf.preset==='night'
+  try{sf.preset=k;refresh(recreate)}
+  finally{view.motion?.finishLight()}
+ })
  for(const key of ['level','glow','glass'])$(key+'Ev').oninput=()=>{
    sf[key]=Number($(key+'Ev').value)/100;sync();sf.tune()
  }
  for(const key of ['real','plain'])on(key,()=>{sf.quality=key==='real';resetModes();refresh()})
- on('lookReset',()=>{Object.assign(sf,{glow:1,glass:1,level:1,quality:true,preset:'studio'});resetModes();refresh()})
+ on('lookReset',()=>{
+  swap++;view.motion?.finishLight();view.motion?.reset()
+  Object.assign(sf,{glow:1,glass:1,level:1,quality:true,preset:'studio'});resetModes();refresh()
+ })
  sync()
 }

@@ -86,6 +86,7 @@ with sync_playwright() as pw:
   print('Native GTP -> base appearance with matching coordinates, structure types, colors and metadata',flush=True)
   pick(0);click('compare');capture('compare');click('compare')
   click('open');fill('paste',(here/'template-1459-building-0.json').read_text());click('readPaste')
+  p.locator('#dialog').wait_for(state='hidden')
   assert data()['snapOverrides']==[277,278]
   print('Text paste OK',flush=True)
   if p.locator('#room').count():

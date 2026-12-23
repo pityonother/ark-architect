@@ -35,6 +35,9 @@ with sync_playwright() as pw:
         if keep:q('skImport').check()
         fill('paste',json.dumps(t,ensure_ascii=False))
         click('readPaste')
+        # A skin and its base box can use different meshes. The desktop
+        # editor primes missing geometry before committing a pasted template.
+        q('dialog').wait_for(state='hidden')
     def check_width():
         assert page.evaluate("""()=>['skinDialog','skinDetails','skinActions','skinScene'].every(id=>{
           const el=document.getElementById(id);return el.clientWidth+1>=el.scrollWidth

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {dyeColors} from './dye.js'
 import {collisionWire} from '../collision/collision.js'
 import {Surfaces,environment} from './surface.js'
+import {CameraMotion} from './motion.js'
 import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js'
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js'
@@ -51,12 +52,15 @@ export class View{
   this.persp=new T.PerspectiveCamera(36,1,.5,250000);this.ortho=new T.OrthographicCamera(-1,1,1,-1,.5,250000)
   this.setCamera(this.persp)
   this.surfaces=new Surfaces(this,data.materials);this.surfaces.lighting('studio')
+  const status=canvas.id==='world'&&document.getElementById('motionStatus')
+  if(status){this.motion=new CameraMotion(this,status);this.motion.attach(this.controls)}
   this.measure();this.draw()
  }
  setCamera(cam){
   if(this.controls)this.controls.dispose()
   this.cam=cam;const o=this.controls=new OrbitControls(cam,this.canvas);o.enableDamping=false;o.zoomToCursor=true;o.minDistance=30;o.maxDistance=120000;o.maxPolarAngle=Math.PI*.994;o.screenSpacePanning=true
   o.addEventListener('change',()=>this.draw())
+  this.motion?.attach(o)
  }
  measure(){
   const w=this.canvas.clientWidth,h=this.canvas.clientHeight
@@ -65,7 +69,7 @@ export class View{
   this.ortho.left=-this.ortho.top*this.aspect;this.ortho.right=-this.ortho.left;this.ortho.updateProjectionMatrix();this.draw()
  }
  render(){
-  if(this.surfaces.preset!=='night'||!this.surfaces.quality||this.wire||this.pieceColors||!this.r.extensions.has('EXT_color_buffer_float')){
+  if(this.motion?.scale<1||this.surfaces.preset!=='night'||!this.surfaces.quality||this.wire||this.pieceColors||!this.r.extensions.has('EXT_color_buffer_float')){
    this.r.render(this.scene,this.cam);return
   }
   if(!this.post){
@@ -86,7 +90,7 @@ export class View{
  draw(shadow=false){
   if(shadow)this.r.shadowMap.needsUpdate=true
   if(this.frame)return
-  this.frame=requestAnimationFrame(()=>{this.frame=null;this.render()})
+  this.frame=requestAnimationFrame(now=>{this.frame=null;this.motion?.before(now);this.render()})
  }
  frameView(mode=this.mode, selection, direction, margin=1.29){
   this.mode=mode;const box=new T.Box3()

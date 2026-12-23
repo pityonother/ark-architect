@@ -25,6 +25,7 @@
 </aside>
 <section id="stage">
  <canvas id="world" tabindex="0"></canvas>
+ <div id="motionStatus" hidden aria-hidden="true"></div>
  <div class="tool float"><button id="pick" title="选择 V"><i data-ico="MousePointer2"></i>选择</button><button id="build" title="放置 B"><i data-ico="Box"></i>放置</button><button id="move" title="移动 M"><i data-ico="Move"></i>移动</button><button id="array" title="批量铺设或复制"><i data-ico="Grid2X2"></i>阵列</button><div class="sep"></div><button id="rotate" data-ico="RotateCw" title="旋转 R"></button><button id="remove" data-ico="Trash2" title="删除 Delete"></button></div>
  <div class="views float"><button id="iso">透视</button><button id="top">俯视</button><button id="front">正视</button><button id="side">侧视</button><button id="fit" data-ico="Scan" title="适配视图 F"></button></div>
  <div class="opt float"><button id="look" title="材质与光照 · L" data-ico="SunMedium"></button><button id="compare" title="Wikily 截图对照"><i data-ico="Images"></i><span>对照</span></button><button id="pieces" title="逐件分色 · C" data-ico="Boxes"></button><button id="noRoof" data-ico="House" title="隐藏斜屋顶"></button><button id="wire" data-ico="ScanLine" title="线框"></button><button id="grid" data-ico="Grid3X3" title="显示网格"></button><button id="focus" data-ico="Maximize" title="收起两侧面板 Tab"></button><button id="shot" data-ico="Camera" title="保存视口图片"></button></div>
@@ -35,6 +36,12 @@
  <label>曝光<input id="levelEv" type="range" min="40" max="185" value="100"><output id="levelVal"></output></label>
  <label>泰克发光<input id="glowEv" type="range" min="0" max="300" value="100"><output id="glowVal"></output></label>
  <label>玻璃浓度<input id="glassEv" type="range" min="10" max="220" value="100"><output id="glassVal"></output></label>
+ <div id="motionPrefs">
+  <label for="motionQuality">拖动预览<select id="motionQuality"><option value="auto">自动</option><option value="fast">优先流畅</option><option value="full">完整画质</option></select></label>
+  <label for="motionShow"><input type="checkbox" id="motionShow" checked>显示加载和拖动状态</label>
+  <small id="motionInfo" title="渲染帧率不包括远程传输"></small>
+  <small>自动或流畅模式会在移动镜头时降低渲染分辨率，停下后恢复原画。帧率只反映本机绘制。</small>
+ </div>
  <button id="lookReset">恢复默认</button>
  <small>仅改变预览。选择单件可查看材质来源。</small>
  </div>

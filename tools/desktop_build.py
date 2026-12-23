@@ -54,15 +54,20 @@ def library(rebuild,use=None):
                 if digest(dest/n)!=digest(stage/n):raise IOError('Failed to verify '+n)
     return dest
 
-def make(stage,lib,assets_only):
+def make(stage,lib,assets_only,reuse_host=False):
     if assets_only:
         for f in FILES[:-1]:
             target=stage/f
             target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(LIVE/f,target)
     else:
-        call('powershell.exe','-NoProfile','-NonInteractive','-File',ROOT/'tools/desktop_icon.ps1')
-        call('dotnet','restore','desktop/ArkArchitect.csproj','--locked-mode','--nologo','-v','minimal')
-        call('dotnet','publish','desktop/ArkArchitect.csproj','--no-restore','--nologo','-o',stage,'-c','Release','-v','minimal')
+        if reuse_host:
+            # UI-only patch. The installed host may still be in use. Reuse
+            # exactly its bytes in staging, run the isolated checks as usual.
+            shutil.copyfile(LIVE/EXE,stage/EXE)
+        else:
+            call('powershell.exe','-NoProfile','-NonInteractive','-File',ROOT/'tools/desktop_icon.ps1')
+            call('dotnet','restore','desktop/ArkArchitect.csproj','--locked-mode','--nologo','-v','minimal')
+            call('dotnet','publish','desktop/ArkArchitect.csproj','--no-restore','--nologo','-o',stage,'-c','Release','-v','minimal')
         call('node','desktop/bundle.cjs',stage/'App',cwd=WORK)
         shutil.copyfile(WORK/'desktop/migrate.html',stage/'从旧版迁移.html')
         shutil.copyfile(ROOT/'docs/desktop.md',stage/'快速入门.md')
@@ -110,19 +115,21 @@ def main():
     parser.add_argument('--install',action='store_true',help='Switch to verified files; default is build-only')
     parser.add_argument('--refresh',action='store_true',help='Read the installed mods and DevKit caches before publishing')
     parser.add_argument('--library-only',action='store_true',help='Reuse the installed executable and update only the library pointer')
+    parser.add_argument('--reuse-host',action='store_true',help='Rebuild the UI with the unchanged installed native host')
     parser.add_argument('--from-library',type=Path,help='Use a verified pack/index pair, skip source extraction')
     parser.add_argument('--verify-v1',action='store_true',help='Compare every V1 block when publishing the same dataset')
     parser.add_argument('--thumbnails',action='store_true',help='Re-render every basic piece thumbnail')
     args=parser.parse_args()
     if args.refresh and args.from_library:parser.error('Choose either --refresh or --from-library')
-    if args.library_only and not (LIVE/EXE).is_file():parser.error('No previous desktop installation')
+    if args.reuse_host and args.library_only:parser.error('--reuse-host makes a client update, choose one mode')
+    if (args.library_only or args.reuse_host) and not (LIVE/EXE).is_file():parser.error('No previous desktop installation')
     if args.refresh:call(sys.executable,'-B','skins/rebuild.py','--catalog-only',cwd=WORK)
     OUT.mkdir(parents=True,exist_ok=True)
     lib=library(args.thumbnails or args.refresh,args.from_library)
     if args.verify_v1:print('V1',verify(lib,ROOT/'outputs/ARK-Architect.html')['v1'])
     stage=OUT/'publish'
     stage.mkdir(exist_ok=True)
-    make(stage,lib,args.library_only)
+    make(stage,lib,args.library_only,args.reuse_host)
     # Launch the real packaged EXE in an isolated disposable workspace first.
     env={**os.environ,'ARK_V2_EXE':str(stage/EXE)}
     call(sys.executable,'-B','desktop/host_test.py','--empty',cwd=WORK,env=env)
