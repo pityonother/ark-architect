@@ -28,7 +28,10 @@ function prepare(data,bin){
  const keys=Object.keys(index.models)
  const check=k=>{if(!/^[a-f0-9]{26}$/.test(k))throw Error('Invalid asset identifier')}
  function pack(fd){
-  function block(id,b){fs.writeFileSync(fd,'<script type="application/octet-stream" id="skin-'+id+'">'+b.toString('base64')+'</script>\n')}
+  function block(id,b){
+   if(typeof fd==='function')return fd('skin-'+id,b,id.startsWith('t-')?'image/webp':undefined)
+   fs.writeFileSync(fd,'<script type="application/octet-stream" id="skin-'+id+'">'+b.toString('base64')+'</script>\n')
+  }
   block('catalog',z.gzipSync(payload,{level:6}))
   for(const k of keys){check(k);block('m-'+k,fs.readFileSync(path.join(root,'shape',k+'.gz')))}
   for(const k of index.maps){check(k);block('t-'+k,fs.readFileSync(path.join(root,'maps2',k+'.webp')))}

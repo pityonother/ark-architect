@@ -29,12 +29,14 @@ import {inspector,lightingPanel} from './info.js'
 const $=id=>document.getElementById(id),on=(id,fn)=>$(id).onclick=fn
 const html=(id,s)=>$(id).innerHTML=s, txt=(id,s)=>$(id).textContent=s
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const decode=id=>{const el=$(id);const text=el.textContent;el.remove();if(!text)return new Uint8Array()
+const desktop=globalThis.arkAssets
+const decode=id=>{if(desktop)return desktop.decode(id)
+ const el=$(id);const text=el.textContent;el.remove();if(!text)return new Uint8Array()
  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(text):(()=>{const s=atob(text),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b})()
  return gunzipSync(bytes)
 }
-const data=JSON.parse(strFromU8(decode('payload'))),{catalog,meshes,examples,pics}=data, db=catalog.classes
-const binary=decode('meshdata')
+const data=desktop?.core??JSON.parse(strFromU8(decode('payload'))),{catalog,meshes,examples,pics}=data, db=catalog.classes
+const binary=desktop?new Uint8Array():decode('meshdata')
 const view=new View($('world'),data,binary.buffer)
 window.addEventListener('error',e=>{if(!$('loading'))toast(e.message)})
 for(let b of document.querySelectorAll('button[data-ico]')){const i=document.createElement('i');i.dataset.ico=b.dataset.ico;b.removeAttribute('data-ico');b.classList.add('iconbutton');b.append(i)}
@@ -195,7 +197,9 @@ function restore(s){
 }
 function saveDraft(){
  if(materialSeed){txt('draft','换材副本 · 请手动存工程');return}
- try{localStorage.setItem(storageKey,snapshot());txt('draft',showroom?'样板草稿已保存':browsing?'试阅草稿已保存':'草稿已保存')}catch{txt('draft','请手动存工程')}
+ const body=snapshot()
+ try{localStorage.setItem(storageKey,body);txt('draft',showroom?'样板草稿已保存':browsing?'试阅草稿已保存':'草稿已保存')}catch{txt('draft','请手动存工程')}
+ desktop?.mirror(body)
 }
 function updateButtons(){
  $('undo').disabled=!history.length;$('redo').disabled=!future.length
@@ -319,14 +323,18 @@ $('find').oninput=$('cat').onchange=$('tier').onchange=library
 $('db').title='ARK Architect v'+document.querySelector('meta[name="application-version"]').content+' · 本机离线版'
 txt('db','DevKit 101.4 · '+Object.keys(meshes).filter(k=>db[k]).length+' 构件模型')
 const materialIndex=makeCatalog(catalog,meshes)
-const gallery=createGallery({esc,decode,cosmetics:!!skins,quick:openSample,hasSite:()=>!!terrain.site,editions:data.fleet,
+const initGallery=()=>createGallery({esc,decode,cosmetics:!!skins,quick:openSample,hasSite:()=>!!terrain.site,editions:data.fleet,
+ prepare:desktop?async(t,original)=>{
+  const v=original?t:unify(baseTemplate(t),materialIndex).t
+  await desktop.prepare(v,null,original)
+ }:null,
  makeEdition:async(raw,r,filename)=>{
   const src=baseTemplate(raw),choice=plansFor(src,materialIndex)[r.target]
   const text=serialize(src,choice,materialIndex)
   const v=await versioned(data.fleet,text,filename,r)
   return {...v,t:parseTemplate(text)}
  },
- presets:examples.map((s,i)=>({title:names[i],slug:sampleIds[i],n:s.entries.length,image:pics[i]||(i===5?data.poster:i===4?pics[3]:'')})),
+ presets:(data.exampleCounts||examples.map(s=>s.entries.length)).map((n,i)=>({title:names[i],slug:sampleIds[i],n,image:pics[i]||(i===5?data.poster:i===4?pics[3]:'')})),
  highlights:Object.fromEntries(pics.map((v,i)=>[sampleIds[i],v])),
  open:(template,id,keep,version=false,original=false)=>{
   const site=keep?terrain.site:null
@@ -339,7 +347,13 @@ const gallery=createGallery({esc,decode,cosmetics:!!skins,quick:openSample,hasSi
  },
  append:(part,original=false)=>addTemplate(part,null,!original)
 })
-function samplePicker(){
+let gallery=desktop?null:initGallery()
+function ensureGallery(){return gallery??=initGallery()}
+async function samplePicker(){
+ if(desktop&&!gallery){
+  try{await desktop.warm(['wk-index','wk-levels','detail-fleet']);ensureGallery()}
+  catch(e){toast(e.message);return}
+ }
  if(gallery){stopPlay();gallery.show();return}
  modal('示例建筑', '<div class="shelf">'+examples.map((s,i)=>'<button class="sample" id="ex'+i+'">'+(pics[i]?'<img class="cover" src="'+pics[i]+'">':i===5&&data.poster?'<img class="cover" src="'+data.poster+'">':'<div class="note">'+(i===5?'11 × 7　泰克玻璃别墅':'3 × 4　泰克地基')+'</div>')+'<b>'+names[i]+'</b><small>'+(i===5?'工坊原创':'Wikily #'+sampleIds[i])+'　·　'+s.entries.length+' 件</small></button>').join('')+'</div>'+note('作品归原作者所有。载入示例可撤销，需长期保留当前设计请先存工程。'))
  examples.forEach((s,i)=>on('ex'+i,()=>openSample(i)))
@@ -832,7 +846,7 @@ on('save',()=>{download(snapshot(),'.arkwork');toast('工程保留皮肤、场�
 // currently selected address without copying the old building or its layers.
 const keepImportedSkins=()=>$('dialog').open&&$('skImport')?.checked
 function loadHammer(template){
- const layers=gtpLayersFromText(template,examples[3],examples[4])
+ const layers=template.entries.length<1999?null:gtpLayersFromText(template,examples[3],examples[4])
  const site=terrain.site&&($('dialog').open&&$('keepPlace')?$('keepPlace').checked:panel==='terrain')?terrain.site:null
  const changed=load(template,layers?3:-1,[],true,{site,layers:layers||[]},!keepImportedSkins())
  if(site&&!changed)toast('已在所选位置检查模板，未移动原点')
@@ -841,6 +855,7 @@ function loadText(s,append){
  if(s.trim().startsWith('{')&&s.includes('"arkArchitect"')){
   const f=JSON.parse(s)
   if(f.arkArchitect===1){
+   if(desktop&&typeof f.ref==='string')ensureGallery()
    const template=parseTemplate(f.templateText??JSON.stringify(f.template))
    if(!append)return load(template,validRef(f.ref),Array.isArray(f.locked)?f.locked.filter(i=>Number.isInteger(i)&&template.entries[i]):[],true,f.survey)
    return addTemplate(template,f.survey)
@@ -1005,11 +1020,13 @@ if(materialSeed){
   else openSample(5)
  }
  try{
-  const s=localStorage.getItem(storageKey)
-  if(s){restore(s);load(t,ref,[...locked],false,terrain.save())}
+  const s=desktop?desktop.draft:localStorage.getItem(storageKey)
+  if(s){if(desktop&&typeof JSON.parse(s).ref==='string')ensureGallery();restore(s);load(t,ref,[...locked],false,terrain.save())}
   else starter()
- }catch(e){console.warn(e);starter()}
+ }catch(e){if(desktop)throw e;console.warn(e);starter()}
 }
+desktop?.attach({toast,modal,close,esc,snapshot,read:s=>loadText(s,false),flags:()=>({ref,locked}),project:()=>t,view,skins,ensureGallery,
+ importFile:()=>importDialog(),openSkin:()=>skinStudio.open(),samplePicker})
 $('loading').remove()
 // A report can open the site panel or the non-destructive GTP chooser.
 // The working project is not replaced until the user selects a case.

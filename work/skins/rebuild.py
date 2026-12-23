@@ -4,10 +4,12 @@ import argparse, hashlib, os, shutil, subprocess, sys
 from sources import ROOT, BASE, CACHE, KIT, read
 cli=argparse.ArgumentParser(description=__doc__)
 cli.add_argument('--from-catalog',action='store_true',help='Use a complete existing catalog and skip DevKit and mod reads')
+cli.add_argument('--catalog-only',action='store_true',help='Refresh the local indexes without packaging or installing an HTML')
 cli.add_argument('--install',action='store_true',help='Switch the main editor after verification, keeping its previous HTML')
 cli.add_argument('--browser-test',action='store_true',help='Check every decoration card in local Chrome')
 cli.add_argument('--profile',choices=['all','decor'],default='all')
 args=cli.parse_args()
+if args.catalog_only and (args.browser_test or args.install):cli.error('--catalog-only cannot install the V1 application')
 os.chdir(ROOT)
 BASE.mkdir(parents=True,exist_ok=True)
 src=BASE/'candidate.html'
@@ -36,6 +38,7 @@ if not args.from_catalog:
     python('skins/geometry.py',args.profile)
     python('skins/collection.py',args.profile)
 run('node','skins/library.test.mjs')
+if args.catalog_only:raise SystemExit(0)
 run('node','build.cjs')
 if args.browser_test:python('test_skin_cards.py')
 result=stamp(src)

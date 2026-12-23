@@ -8,6 +8,14 @@
 !/tools/**/*.py
 !/tools/**/*.mjs
 !/tools/**/*.ps1
+!/desktop/*.cs
+!/desktop/*.csproj
+!/desktop/packages.lock.json
+!/desktop/*.manifest
+!/desktop/*.xaml
+!/work/desktop/*.html
+!/work/desktop/*.sql
+!/work/desktop/*.cmd
 !/work/**/*.py
 !/work/**/*.mjs
 !/work/**/*.cjs

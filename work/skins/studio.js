@@ -103,12 +103,16 @@ export class Studio{
    }
   }finally{this.busy=false}
  }
- open(seed=null,selectionFirst=false){
+ async open(seed=null,selectionFirst=false){
   const dlg=$('Dialog')
   if(dlg.open)return
   this.selected=this.app.selection()
   dlg.showModal()
   try{
+   if(globalThis.arkAssets&&!this.assets.index){
+    await globalThis.arkAssets.binary('skin-catalog')
+    if(!dlg.open)return
+   }
    this.setup()
    const first=this.selection[0],picked=seed||this.lib.resolve(first)
    const boxed=this.lib.box(first)

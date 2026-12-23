@@ -98,6 +98,7 @@ export class Appearances{
  }
  get lib(){
   if(this.index)return this.index
+  if(globalThis.arkAssets)return this.index=globalThis.arkAssets.skinLibrary()
   const elCat=el('catalog')
   if(!elCat)return null
   this.index=new Library(JSON.parse(strFromU8(decompress(elCat.textContent))),this.view.data.catalog.classes)
@@ -118,16 +119,17 @@ export class Appearances{
  }
  hasMaterial(path){return this.slots(path).some(x=>x.d?.kind&&x.d.kind!=='plain')}
  geo(path,flipped){
-  return limited(this.geos,path+(flipped?'|flip':''),()=>geometry(this.lib.cat,this.item(path),k=>decompress(el('m-'+k).textContent),flipped),160)
+  return limited(this.geos,path+(flipped?'|flip':''),()=>geometry(this.lib.cat,this.item(path),k=>globalThis.arkAssets?.decode('skin-m-'+k)??decompress(el('m-'+k).textContent),flipped),160)
  }
  texture(k,xy,raw=false){
   if(!k)return null
   return limited(this.textures,k+(raw?'|data':'')+(xy?'|'+xy:''),()=>{
    let resolve
    const ready=new Promise(r=>resolve=r)
-   const tex=this.loader.load('data:image/webp;base64,'+el('t-'+k).textContent,()=>{
-    resolve();this.view.draw(true)
-   },undefined,()=>{this.failures++;resolve()})
+   const finish=this.view.surfaces.track()
+   const tex=this.loader.load(globalThis.arkAssets?.url('skin-t-'+k)??('data:image/webp;base64,'+el('t-'+k).textContent),()=>{
+    finish();resolve();this.view.draw(true)
+   },undefined,()=>{finish(false);this.failures++;resolve()})
    tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.flipY=false;tex.anisotropy=4
    if(xy)tex.repeat.set(1/xy[0],1/xy[1])
    tex.colorSpace=raw?T.NoColorSpace:T.SRGBColorSpace;tex.userData.ready=ready
@@ -263,6 +265,11 @@ export class Stage{
   if(this.active&&this.r.domElement.width)this.r.render(this.scene,this.cam)
  }
  async show(a,box=false){
+  const request=this.request=(this.request||0)+1
+  if(globalThis.arkAssets){
+   await globalThis.arkAssets.warm(a.parts.map(([k])=>'skin-m-'+k))
+   if(this.request!==request)return this.dim
+  }
   await this.prepare(a,box)
   if(this.active===a)this.draw()
   return this.dim
@@ -270,6 +277,7 @@ export class Stage{
  async image(a){
   const cache=this.assets.thumbs
   if(cache.has(a.id))return cache.get(a.id)
+  if(globalThis.arkAssets)await globalThis.arkAssets.warm(a.parts.map(([k])=>'skin-m-'+k))
   await this.prepare(a)
   if(this.active!==a)return null
   this.draw()

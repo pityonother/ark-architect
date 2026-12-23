@@ -22,13 +22,14 @@ const token=(w,f)=>'wiki/'+w.id+'/'+f.hash
 const modes={pve:'PvE',pvp:'PvP'}
 const defaultView=()=>({q:'',kind:'',category:'',mode:'',status:'',scale:'',mods:'',sort:'hot',model:false,page:1,id:'',hash:'',top:0})
 const toBytes=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0))
-const getBytes=f=>gunzipSync(toBytes(byId('wk-original-'+f.hash).textContent))
+const getBytes=f=>globalThis.arkAssets?.decode('wk-original-'+f.hash)??gunzipSync(toBytes(byId('wk-original-'+f.hash).textContent))
 const rawName=(w,f)=>'Wikily-'+w.id+'-'+String(f.order).padStart(2,'0')+'.json'
 const readStored=(storage,k)=>{
  try{return JSON.parse(storage.getItem(k)||'{}')||{}}catch{return{}}
 }
 const imageCache=new Map()
 function preview(id){
+ if(globalThis.arkAssets)return globalThis.arkAssets.url(id)
  if(!imageCache.has(id)){
   const link=byId(id)
   if(!link)return ''
@@ -37,10 +38,10 @@ function preview(id){
  }
  return imageCache.get(id)
 }
-export function createGallery({esc,decode,presets,quick,hasSite,open,append,highlights,editions,makeEdition,cosmetics=false}){
- if(!byId('wk-index'))return null
+export function createGallery({esc,decode,presets,quick,hasSite,open,append,highlights,editions,makeEdition,cosmetics=false,prepare=null}){
+ if(!globalThis.arkAssets&&!byId('wk-index'))return null
  const {categories,labels,items,totals,date}=JSON.parse(strFromU8(decode('wk-index')))
- const levels=byId('wk-levels')?JSON.parse(strFromU8(decode('wk-levels'))):{}
+ const levels=globalThis.arkAssets||byId('wk-levels')?JSON.parse(strFromU8(decode('wk-levels'))):{}
  const dialog=byId('wk'),index=new Map(items.map(w=>[w.id,w]))
  const refMap=new Map(),searchable=new Map()
  for(const w of items){
@@ -311,10 +312,17 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
   z.hidden=true;z.replaceChildren();dialog.querySelector('[data-zoom]')?.focus()
   return true
  }
- function act(what){
+ let request=0
+ async function act(what){
   const w=val(),f=file()
   if(!w||!f)return
+  const current=++request
+  const valid=()=>current===request&&dialog.open&&w===val()&&file()===f
   try{
+   if(globalThis.arkAssets){
+    await globalThis.arkAssets.binary('wk-original-'+f.hash)
+    if(!valid())return
+   }
    const bytes=getBytes(f)
    if(what==='wkRaw'){
     const a=document.createElement('a')
@@ -326,6 +334,10 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
    const parsed=parseTemplate(strFromU8(bytes))
    if(parsed.entries.length!==f.n)throw Error('原件计数校验失败')
    const original=!!byId('wkSkins')?.checked
+   if(prepare){
+    await prepare(parsed,original)
+    if(!valid())return
+   }
    if(what==='wkAdd')append(parsed,original)
    else open(parsed,token(w,f),keep&&hasSite(),original,original)
    mark(w);remember();dialog.close()

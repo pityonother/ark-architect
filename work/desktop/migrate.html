@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>从旧版迁移 · ARK Architect</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#101923;color:#eaf3f9;font:15px/1.7 'Segoe UI','Microsoft YaHei UI',sans-serif;display:grid;place-items:center}
+main{width:min(680px,92vw);padding:40px 0}small{color:#7cead8;letter-spacing:.18em;font:600 12px 'Segoe UI'}h1{font-size:27px;margin:12px 0}p{color:#acc2d1;margin:10px 0}
+#items{margin:22px 0;padding:0 19px;border:1px solid #31475a;background:#162532;border-radius:9px}#items div{display:flex;align-items:baseline;gap:12px;padding:14px 0}#items div+div{border-top:1px solid #2d414e}
+span{margin-left:auto;color:#96daca;overflow-wrap:anywhere;text-align:right;max-width:65%}
+button{font:600 15px 'Microsoft YaHei UI';background:#6be1ce;padding:12px 24px;border:0;border-radius:7px;color:#0e2c33;cursor:pointer}button:disabled{opacity:.55;cursor:default}
+#state{font-size:14px;margin-top:15px}
+</style></head><body><main>
+<small>ARK ARCHITECT　/　1.0 → 2.0</small>
+<h1>带上你的旧版草稿和收藏</h1>
+<p>请用原来打开工坊的浏览器和同一个用户配置打开这里。本页只读取方舟建筑工坊的三份草稿和两组收藏记录，保留浏览器原件，全程离线。</p>
+<section id="items"></section>
+<button disabled id="export">保存迁移文件</button>
+<p id="state" role="status"></p>
+<p>在 V2 的「工作区」中选择「导入旧版工作区」，打开刚刚保存的 JSON。草稿会分别进入各自的工程历史，不会覆盖当前建筑。</p>
+</main><script>
+const el=id=>document.getElementById(id)
+const result={arkWorkspace:1,drafts:{},wiki:{},skin:[]}
+const read=key=>localStorage.getItem('ark-architect:'+key)
+const render=(name,info)=>{
+ const row=document.createElement('div'),status=document.createElement('span')
+ row.append(document.createTextNode(name),status);status.textContent=info;el('items').append(row)
+}
+const warn=[]
+for(const [name,scope,key]of [['常用工程','home','local:1'],['示例试阅','gallery','library-draft:1'],['翼影庭院','garden','showroom:1']]){
+ try{
+  const v=read(key)
+  if(!v){render(name,'没有草稿');continue}
+  const p=JSON.parse(v),t=JSON.parse(p.templateText)
+  if(p.arkArchitect!==1||!Array.isArray(p.locked)||!Array.isArray(t.entries))throw Error()
+  result.drafts[scope]=v
+  render(name,(t.name||'未命名建筑')+' · '+t.entries.length+' 件')
+ }catch{warn.push(name);render(name,'未能读取')}
+}
+try{result.wiki=JSON.parse(read('wikily:v1'))||{}}catch{warn.push('示例库收藏')}
+try{result.skin=JSON.parse(read('skin-favorites:1'))||[]}catch{warn.push('皮肤收藏')}
+const favs=result.wiki.stars?.length||0,freq=result.wiki.seen?.length||0
+render('示例库',favs+' 个收藏 · '+freq+' 条浏览记录')
+render('皮肤收藏',(result.skin.length||0)+' 款')
+const any=favs||freq||result.skin.length||Object.keys(result.drafts).length
+el('state').textContent=warn.length?'未能读取'+warn.join('、')+'。可在旧版中单独另存该工程。':any?'已读取当前浏览器的本机资料。':'此浏览器未检测到旧版资料。已有 .arkwork 文件可直接在 V2 点击「导入」。'
+el('export').disabled=!any
+el('export').onclick=()=>{
+ const a=document.createElement('a')
+ a.download='ARK-旧版工作区-'+new Date().toISOString().slice(0,10)+'.json'
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(result)],{type:'application/json'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),15000)
+ el('state').textContent='已请求下载。请将这份含有个人作品的文件保存在本机。'
+}
+</script></body></html>

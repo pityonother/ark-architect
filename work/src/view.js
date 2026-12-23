@@ -125,7 +125,8 @@ export class View{
   if(this.cache.has(key))return this.cache.get(key)
   let a=this.data.meshes[path],g
   if(a){
-   const v=new Float32Array(this.bin,a.offset,a.vertices*3).slice(),idx=new Uint32Array(this.bin,a.offset+v.byteLength,a.indices).slice()
+   const bin=a.resource?globalThis.arkAssets.decode(a.resource).buffer:this.bin
+   const v=new Float32Array(bin,a.offset,a.vertices*3).slice(),idx=new Uint32Array(bin,a.offset+v.byteLength,a.indices).slice()
    for(let i=0;i<v.length;i+=3){const y=v[i+1];v[i+1]=v[i+2];v[i+2]=y}
    if(flipped){for(let i=0;i<v.length;i+=3)v[i]*=-1}
    else for(let i=0;i<idx.length;i+=3){const v=idx[i];idx[i]=idx[i+1];idx[i+1]=v}
@@ -133,10 +134,10 @@ export class View{
    if(a.groups)for(const [start,count,id] of a.groups)g.addGroup(start,count,id)
    if(a.uvOffset!=null){
     for(let [name,off] of [['uv',a.uvOffset],['uv1',a.uv1Offset]])if(off!=null)
-     g.setAttribute(name,new T.Float16BufferAttribute(new Uint16Array(this.bin,off,a.vertices*2),2))
+     g.setAttribute(name,new T.Float16BufferAttribute(new Uint16Array(bin,off,a.vertices*2),2))
    }
    if(a.normalOffset!=null){
-    const packed=new Int8Array(this.bin,a.normalOffset,a.vertices*4),normal=new Int8Array(a.vertices*3)
+    const packed=new Int8Array(bin,a.normalOffset,a.vertices*4),normal=new Int8Array(a.vertices*3)
     for(let n=0;n<a.vertices;n++){
      normal[n*3]=packed[n*4]*(flipped?-1:1);normal[n*3+1]=packed[n*4+2];normal[n*3+2]=packed[n*4+1]
     }
@@ -303,6 +304,7 @@ export class View{
   return {result,ground:ground?U(ground):null}
  }
  thumb(path){
+  if(this.data.thumbnails?.[path])return globalThis.arkAssets.url('thumb-'+this.data.thumbnails[path])
   if(this.thumbs.has(path))return this.thumbs.get(path)
   if(!this.tr){
    this.tr=new T.WebGLRenderer({alpha:true,antialias:true});this.tr.setSize(180,116)

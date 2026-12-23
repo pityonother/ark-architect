@@ -4,7 +4,7 @@ import {bindDye} from './dye.js'
 // Offline environment. Day and night sample local DevKit sky disks. Studio,
 // the lower hemisphere, the sun, exposure and projection are preview approximations.
 export function environment(renderer, preset,skies) {
- const disk=skies?.[preset],raw=disk?atob(disk.pixels):null,dim=disk?.size||0
+ const disk=skies?.[preset],raw=disk?disk.pixels?atob(disk.pixels):globalThis.arkAssets.read('sky-'+preset):null,dim=disk?.size||0
  const lut=Array.from({length:256},(_,i)=>(i/255)**2.2)
  const day=preset==='day',night=preset==='night',w=512,h=w/2,px=new Uint16Array(w*h*4)
  const col=new T.Color(),sky=new T.Color(night?0x284c88:day?0x568ecf:0x6994c2),haze=new T.Color(night?0x8f7793:day?0xfff0cc:0xeeeeff)
@@ -26,7 +26,7 @@ export function environment(renderer, preset,skies) {
     const blend=Math.min(1,top*7)
     const bottom=night?[.025,.038,.071]:[.33,.43,.48]
     const horizon=night?[.075,.106,.188]:[.96,1.18,1.29]
-    const shade=(f)=>k*(blend*lut[raw.charCodeAt(idx+f)]*intensity+(1-blend)*horizon[f])+(1-k)*bottom[f]*(.63+.26*(1+y)+.075*Math.cos(3*t))
+    const shade=(f)=>k*(blend*lut[typeof raw==='string'?raw.charCodeAt(idx+f):raw[idx+f]]*intensity+(1-blend)*horizon[f])+(1-k)*bottom[f]*(.63+.26*(1+y)+.075*Math.cos(3*t))
     col.setRGB(shade(0),shade(1),shade(2))
    }
    const stripe=(!day&&!night&&((x>.30&&x<.83&&z<0&&y>.22&&y<.67)||(x<-.3&&z>.28&&y>.08&&y<.17)))?2.5:0
@@ -45,18 +45,28 @@ export function environment(renderer, preset,skies) {
 export class Surfaces {
  constructor(view,lib){
   this.view=view;this.lib=lib;this.tex=new Map();this.loader=new T.TextureLoader();this.pending=0;this.failures=0
+  view.canvas.dataset.pending='0';view.canvas.dataset.failures='0'
   this.quality=true;this.glow=1;this.glass=1;this.level=1;this.preset='studio'
+ }
+ track(){
+  const state=this.view.canvas.dataset
+  state.pending=++this.pending
+  let closed=false
+  return (ok=true)=>{
+   if(closed)return
+   closed=true;state.pending=--this.pending
+   if(!ok)state.failures=++this.failures
+  }
  }
  load(id,xy=[1,1],channel=0,srgb=false,tiling=1) {
   if(!id)return null
   const k=[id,...xy,channel,srgb,tiling].join(',')
   if(this.tex.has(k))return this.tex.get(k)
-  this.pending++
+  const finish=this.track()
   let ready
   const promise=new Promise(r=>{ready=r})
-  const done=ok=>{this.pending--;if(!ok){this.failures++;console.error('无法加载本地预览材质',id)}
-   ready(ok);this.view.draw();this.view.canvas.dataset.pending=this.pending;this.view.canvas.dataset.failures=this.failures}
-  this.view.canvas.dataset.pending=this.pending
+  const done=ok=>{finish(ok);if(!ok)console.error('无法加载本地预览材质',id)
+   ready(ok);this.view.draw()}
   const t=this.loader.load(this.lib.maps[id],()=>done(true),undefined,()=>done(false))
   t.userData.ready=promise
   t.flipY=false;t.channel=channel;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace

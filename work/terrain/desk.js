@@ -42,9 +42,10 @@ export class TerrainDesk{
   if(site.area==='free')return simulated(site)
   if(this.cached?.area===site.area)return this.cached.field
   const meta=this.data.atlas.areas[site.area]
-  const el=document.getElementById('map-'+site.area)
+  const el=globalThis.arkAssets||document.getElementById('map-'+site.area)
   if(!meta||!el)throw Error('未包含该地图数据')
   const read=id=>{
+   if(globalThis.arkAssets)return globalThis.arkAssets.read(id)
    const src=document.getElementById(id).textContent
    if(Uint8Array.fromBase64)return Uint8Array.fromBase64(src)
    const s=atob(src),v=new Uint8Array(s.length)
@@ -97,11 +98,15 @@ export class TerrainDesk{
   this.page=key;this.cut=false;this.isolate=null;this.obstacle=null;this.step=null;this.draw();u.rebuild();this.render();u.$('info').scrollTop=0
  }
  async switch(area){
-  const u=this.ui(),serial=this.serial
+  const u=this.ui(),serial=this.serial,request=this.request=(this.request||0)+1
   u.toast('正在读取'+(areas[area]||'模拟')+'地表…')
   await afterFrame()
   if(this.serial!==serial)return
   try{
+   if(globalThis.arkAssets){
+    await globalThis.arkAssets.terrain(area)
+    if(this.serial!==serial||request!==this.request)return
+   }
    const s={...initialSite(),area},f=this.field(s)
    if(f.meta){
     const [x,y]=f.seeds[0]
@@ -123,16 +128,35 @@ export class TerrainDesk{
    note('载入后点地图或输入坐标即可检查自己的位置。保留 12 块下沉地板，坐标只写入工坊工程。')+
    row(btn('loadGTP','打开组合工程','primary whole')))
   if(this.site)$('caseName').value='same'
-  on('loadGTP',()=>{
+  on('loadGTP',async()=>{
+   const control=$('loadGTP'),ticket=this.gtpTicket=(this.gtpTicket||0)+1
+   const finish=u.view.surfaces.track(),fields=[$('caseName'),$('dropValue'),control]
    try{
     const depth=number($('dropValue'),1,270)
+    if(globalThis.arkAssets){
+     for(const field of fields)field.disabled=true
+     control.textContent='正在读取选定地形…'
+     await globalThis.arkAssets.warm(['sample-3','sample-4'])
+     if(!control.isConnected||!$('dialog').open||ticket!==this.gtpTicket)return
+    }
     const {t,layers}=assembleGTP(this.data.examples[3],this.data.examples[4],depth)
     const key=$('caseName').value,at=this.data.cases[key]
     let s=key==='same'?this.site:key==='free'?initialSite():{...initialSite(),...at}
+    if(globalThis.arkAssets){
+     await globalThis.arkAssets.prepare(t,{site:s})
+     if(!control.isConnected||!$('dialog').open||ticket!==this.gtpTicket)return
+    }
     if(key!=='same'&&(key!=='clear'||depth!==60))s=inspect(profile(u.catalog,t.entries,layers[1].ids),this.field(s),s,{auto:true}).site
     u.load(t,3,[],true,{site:s,layers})
     u.setPanel('terrain');u.fit('iso')
    }catch(e){alert(e.message)}
+   finally{
+    finish()
+    if(control.isConnected){
+     for(const field of fields)field.disabled=false
+     control.textContent='打开组合工程'
+    }
+   }
   })
  }
  render(){

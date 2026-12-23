@@ -6,6 +6,7 @@ module.exports=function append(fd,dir='wikily/cache'){
  const index=bytes('library.json'),resources=JSON.parse(bytes('resources.json'))
  const write=buf=>fs.writeFileSync(fd,buf)
  function block(k,b,extra=''){
+   if(typeof fd==='function')return fd(k,b,extra.match(/data-mime="([^"]+)"/)?.[1]||(k.startsWith('wk-model-')?'image/jpeg':undefined))
    write('<script type="application/octet-stream" id="'+k+'"'+extra+'>'+b.toString('base64')+'</script>\n')
  }
  block('wk-index',z.gzipSync(index))
