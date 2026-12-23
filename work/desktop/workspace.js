@@ -45,12 +45,28 @@ export function attachWorkspace(api,editor){
   else toast(message)
  }
  const failure=e=>report(e.message||String(e),true)
- async function openBody(body){
+ async function openBody(body,token=null){
   const {p,t}=parse(body)
   await api.prepare(t,p.survey)
   if(typeof p.ref==='string'){await api.warm(['wk-index','wk-levels','detail-fleet']);editor.ensureGallery()}
-  editor.read(body)
+  if(token!==null&&(!modal.open||token!==rev))return
+  await editor.read(body)
   modal.close()
+ }
+ async function backup(){
+  const drafts={[scope]:snapshot()}
+  for(const name of scopes)if(name!==scope){
+   const saved=await send('read',{scope:name,version:0})
+   if(saved)drafts[name]=saved
+  }
+  const wiki=JSON.parse(localStorage.getItem(keys.wiki)||'{}'),skin=JSON.parse(localStorage.getItem(keys.skin)||'[]')
+  const file=new Blob([JSON.stringify({arkWorkspace:1,drafts,wiki,skin})],{type:'application/json'})
+  if(file.size>64*1024*1024)throw Error('草稿合计超过 64 MiB，请分别存工程。')
+  const a=document.createElement('a')
+  a.download='ARK-草稿与收藏-'+new Date().toISOString().slice(0,10)+'.json'
+  a.href=URL.createObjectURL(file);a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  report('已请求备份 '+Object.keys(drafts).length+' 份当前草稿和收藏。历史版本另存于工程目录。')
  }
  async function display(){
   const token=++rev
@@ -67,6 +83,8 @@ export function attachWorkspace(api,editor){
   q('Page').textContent='第 '+(page+1)+' 页'
   q('Switch').hidden=tab===scope
   q('Switch').textContent='进入'+labels[tab]
+  q('Msg').textContent=tab===scope?'点击历史版本即可载入，Ctrl + Z 可撤销。手动版本会单独保留。':
+   '点击版本将副本载入「'+labels[scope]+'」。要继续编辑原工程，请点「进入'+labels[tab]+'」。'
   const pair=(title,n)=>'<div class="desk-pair"><span>'+title+'</span><b>'+n+'</b></div>'
   q('Summary').innerHTML=pair('构件 / 皮肤',count(s.classes)+' / '+count(s.skinSets))+
     pair('装饰造型',count(s.decor))+pair('示例文件',count(s.templates))+pair('地形分区',s.areas.length)+
@@ -104,6 +122,7 @@ export function attachWorkspace(api,editor){
    '<h3>'+icon(PanelTop)+'导入与分享</h3>'+
    link('deskImport','导入旧版工作区',ArrowDownToLine)+
    '<input id="deskFile" type="file" accept=".json,.arkwork" hidden>'+
+   link('deskBackup','备份草稿与收藏',Archive)+
    link('deskShare','导出三维展示页',Download)+
    '<small>展示页只打包当前建筑所用的预览资源。可编辑的副本请用「存工程」。</small></aside></div>'+
    '<footer id="deskMsg" aria-live="polite">点击历史版本即可载入，Ctrl + Z 可撤销。手动版本会单独保留。</footer>'
@@ -118,7 +137,7 @@ export function attachWorkspace(api,editor){
    const id=e.target.closest('[data-ver]')?.dataset.ver
    if(!id)return
    const token=++rev
-   try{const text=await send('read',{scope:tab,version:+id});if(modal.open&&token===rev)await openBody(text)}catch(e){failure(e)}
+   try{const text=await send('read',{scope:tab,version:+id});if(modal.open&&token===rev)await openBody(text,token)}catch(e){failure(e)}
   }
   q('Switch').onclick=()=>send('navigate',{target:tab}).catch(failure)
   q('Previous').onclick=()=>{if(page>0){page--;display().catch(failure)}}
@@ -126,6 +145,7 @@ export function attachWorkspace(api,editor){
   q('Folder').onclick=()=>send('folder',{target:'workspace'}).catch(failure)
   q('Library').onclick=()=>send('folder',{target:'library'}).catch(failure)
   q('Import').onclick=()=>q('File').click()
+  q('Backup').onclick=()=>backup().catch(failure)
   q('File').onchange=e=>{migrate(e.target.files[0]).catch(failure);e.target.value=''}
   q('Share').onclick=async e=>{
    const button=e.currentTarget;button.disabled=true

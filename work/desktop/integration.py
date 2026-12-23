@@ -102,8 +102,8 @@ def migration(folder,pw,path,original):
         p.screenshot(path=OUT/'steampunk.png',animations='disabled')
         a=share_page(p,'steampunk',True)
         assert not issues,issues
-        # Exercise the SQLite recovery path with this disposable test profile only.
-        p.evaluate("localStorage.removeItem('ark-architect:local:1')")
+        # Simulate a stale web cache, e.g. a project that exceeded the browser quota.
+        p.evaluate("""()=>localStorage.setItem('ark-architect:local:1','{"arkArchitect":1}')""")
         print('V1 archive -> V2 -> undo/redo -> .arkwork and hammer roundtrip OK')
     with closing(sqlite3.connect(str(scope/'workspace.db')))as db:
         assert db.execute('pragma integrity_check').fetchone()[0]=='ok'
@@ -123,11 +123,30 @@ def migration(folder,pw,path,original):
         p.screenshot(path=OUT/'garden.png')
         b=share_page(p,'garden',False)
         p.locator('#workspace').click()
+        with p.expect_download() as export:p.locator('#deskBackup').click()
+        copy=Path(folder)/'my-works.json'
+        export.value.save_as(copy)
+        backup=json.loads(copy.read_bytes())
+        assert set(backup['drafts'])=={'home','garden'}
+        assert json.loads(json.loads(backup['drafts']['home'])['templateText'])==original
+        assert len(backup['skin'])==1 and '212' in backup['wiki']['stars']
         p.locator('[data-tab="home"]').click()
         p.locator('#deskSwitch').click()
         p.locator('#project:has-text("Steampunk")').wait_for()
         stable(p)
         assert not issues,issues
+    with editor(pw,Path(folder)/'recovered','--empty')as(_proc,p,issues):
+        p.locator('#workspace').click()
+        p.locator('#deskFile').set_input_files(copy)
+        p.get_by_text('已归档 2 份',exact=False).wait_for()
+        assert p.locator('#count').inner_text().startswith('0 件')
+        p.locator('[data-tab="garden"]').click()
+        p.locator('.desk-row:has-text("62 件")').wait_for()
+        p.locator('[data-tab="home"]').click()
+        p.locator('.desk-row:has-text("615 件")').wait_for()
+        assert p.evaluate("()=>JSON.parse(localStorage.getItem('ark-architect:skin-favorites:1')).length===1")
+        assert not issues,issues
+        print('V2 backup and independent import, two scopes, favorites and current project OK')
     return a,b
 
 def run():

@@ -118,7 +118,10 @@ function mirror(value,kind='draft'){
  if(!native||kind==='draft'&&value===latest)return
  latest=value
  const indicator=document.getElementById('draft')
- return send('save',{kind,body:value}).catch(e=>{
+ return send('save',{kind,body:value}).then(id=>{
+  if(latest===value&&indicator&&indicator.textContent==='请手动存工程')indicator.textContent='本机草稿已保存'
+  return id
+ }).catch(e=>{
   if(latest===value)latest=null
   if(indicator)indicator.textContent='本机未归档 · 请存工程'
   if(kind!=='draft')throw e
@@ -139,8 +142,10 @@ async function start(){
  core.examples=new Array(core.exampleCounts.length)
  for(const i of core.exampleCounts.keys())onDemand(core.examples,i,'sample-'+i)
  for(const n of ['fleet','hazards','resources','scenery'])onDemand(core,n,'detail-'+n)
+ // A large draft can exceed browser storage. Never replace the committed
+ // SQLite version with a stale localStorage value from the previous session.
  let draft=boot.draft
- try{draft=localStorage.getItem(storage)||draft}catch{}
+ if(!draft)try{draft=localStorage.getItem(storage)}catch{}
  latest=boot.draft
  const empty=boot.testing&&query.get('empty')==='1'
  if(empty)draft=JSON.stringify({arkArchitect:1,locked:[],ref:-1,survey:null,templateText:JSON.stringify({

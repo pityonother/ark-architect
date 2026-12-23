@@ -851,17 +851,28 @@ function loadHammer(template){
  const changed=load(template,layers?3:-1,[],true,{site,layers:layers||[]},!keepImportedSkins())
  if(site&&!changed)toast('已在所选位置检查模板，未移动原点')
 }
-function loadText(s,append){
+async function prepareHammer(template,append){
+ if(!desktop)return
+ const active=keepImportedSkins()?template:unify(template,materialIndex).t
+ const large=!append&&template.entries.length>=1999
+ await Promise.all([desktop.prepare(active),large&&desktop.warm(['sample-3','sample-4'])])
+}
+async function loadText(s,append,ready=false){
  if(s.trim().startsWith('{')&&s.includes('"arkArchitect"')){
   const f=JSON.parse(s)
   if(f.arkArchitect===1){
-   if(desktop&&typeof f.ref==='string')ensureGallery()
    const template=parseTemplate(f.templateText??JSON.stringify(f.template))
+   if(desktop&&!ready){
+    await desktop.prepare(template,append?null:f.survey)
+    if(typeof f.ref==='string'&&!append)await desktop.warm(['wk-index','wk-levels','detail-fleet'])
+   }
+   if(desktop&&typeof f.ref==='string'&&!append)ensureGallery()
    if(!append)return load(template,validRef(f.ref),Array.isArray(f.locked)?f.locked.filter(i=>Number.isInteger(i)&&template.entries[i]):[],true,f.survey)
    return addTemplate(template,f.survey)
   }
  }
  const temp=parseTemplate(s)
+ if(desktop)await prepareHammer(temp,append)
  if(append)return addTemplate(temp,null,true)
  loadHammer(temp)
 }
@@ -882,19 +893,21 @@ function addTemplate(other,survey,autoTier=false){
  close();choose(other.entries.map((_,i)=>n+i));fit(view.mode);toast('按原坐标叠加，新增构件已选中，可整体平移')
 }
 let merge=false
-async function readFile(file){
+async function readFile(file,append=merge){
  if(!file)return
  try{
   if(file.size>48*1024*1024)throw Error('单个文件请控制在 48 MB 内')
   if(/\.zip$/i.test(file.name)){
     const {t:part,survey,omitted}=readStages(new Uint8Array(await file.arrayBuffer()))
-    if(merge)addTemplate(part,survey)
+    if(desktop)await desktop.prepare(part,append?null:survey)
+    if(append)addTemplate(part,survey)
     else load(part,-1,[],true,survey)
-    toast('已按原编号重组 '+part.entries.length+' 件'+(omitted?' · 未含锁定底图 '+omitted+' 件':'')+(merge?' · 沿用当前场地':''))
+    toast('已按原编号重组 '+part.entries.length+' 件'+(omitted?' · 未含锁定底图 '+omitted+' 件':'')+(append?' · 沿用当前场地':''))
   }else if(/\.template$/i.test(file.name)){
     const other=parseBinary(new Uint8Array(await file.arrayBuffer()))
-    merge?addTemplate(other,null,true):loadHammer(other)
-  }else loadText(await file.text(),merge)
+    if(desktop)await prepareHammer(other,append)
+    append?addTemplate(other,null,true):loadHammer(other)
+  }else await loadText(await file.text(),append)
  }catch(e){alert('导入失败 · '+e.message)}
 }
 function importDialog(append=false){
@@ -906,7 +919,7 @@ function importDialog(append=false){
  btn('importFile','选择本地文件','whole')+
  '<textarea id="paste" placeholder="在此粘贴模板锤导出的 JSON"></textarea>'+
  note(append?'将新构件按原坐标添加到当前工程，沿用当前工程资料。':'工程和分段包会载入各自的场地。切换工程可以撤销。')+btn('readPaste',append?'叠加到当前工程':'打开模板','primary whole'))
- on('importFile',()=>$('file').click());on('readPaste',()=>{try{loadText($('paste').value,append)}catch(e){alert(e.message)}})
+ on('importFile',()=>$('file').click());on('readPaste',async()=>{try{await loadText($('paste').value,append)}catch(e){alert(e.message)}})
 }
 $('file').accept='.json,.txt,.arkwork,.template,.zip'
 $('file').onchange=()=>{readFile($('file').files[0]);$('file').value=''}
@@ -1025,7 +1038,7 @@ if(materialSeed){
   else starter()
  }catch(e){if(desktop)throw e;console.warn(e);starter()}
 }
-desktop?.attach({toast,modal,close,esc,snapshot,read:s=>loadText(s,false),flags:()=>({ref,locked}),project:()=>t,view,skins,ensureGallery,
+desktop?.attach({toast,modal,close,esc,snapshot,read:s=>loadText(s,false,true),flags:()=>({ref,locked}),project:()=>t,view,skins,ensureGallery,
  importFile:()=>importDialog(),openSkin:()=>skinStudio.open(),samplePicker})
 $('loading').remove()
 // A report can open the site panel or the non-destructive GTP chooser.

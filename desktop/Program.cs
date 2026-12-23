@@ -5,6 +5,8 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Interop;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using Microsoft.Win32;
@@ -44,7 +46,9 @@ internal sealed class Options
         var port=Array.IndexOf(args,"--test-port");
         if(TestFolder!=null&&port>=0&&port+1<args.Length&&int.TryParse(args[port+1],out var n)&&n is >1024 and <65536)TestPort=n;
         Workspace=TestFolder??Path.GetFullPath(Path.Combine(Home,"..","..","local-data","desktop-workspace"));
-        UserData=Path.Combine(TestFolder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ArkArchitect","v2"),"WebView");
+        // A restored copy must not pick up another installation's browser drafts or favorites.
+        var profile=Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Workspace.ToUpperInvariant())))[..16];
+        UserData=Path.Combine(TestFolder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ArkArchitect","v2",profile),"WebView");
         Entry=args.Contains("--garden")?"?showroom=1":args.Contains("--gallery")?"?library=1#wikily":
             args.Contains("--skins")?"#skins":args.Contains("--empty") && TestFolder!=null?"?empty=1":"";
         InitialFile=args.FirstOrDefault(f=>f.EndsWith(".arkwork",StringComparison.OrdinalIgnoreCase)&&File.Exists(f));
@@ -135,6 +139,7 @@ internal sealed partial class MainWindow : Window, IDisposable
             web.Settings.IsStatusBarEnabled=false;
             web.Settings.IsZoomControlEnabled=false;
             web.Settings.AreDevToolsEnabled=options.TestFolder!=null;
+            web.Settings.AreBrowserAcceleratorKeysEnabled=false;
             web.Settings.AreDefaultContextMenusEnabled=false;
             web.Settings.IsBuiltInErrorPageEnabled=false;
             web.Settings.IsSwipeNavigationEnabled=false;

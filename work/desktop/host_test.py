@@ -41,7 +41,15 @@ def editor(pw,root,*args,debug=True,exe=None,dialogs=True):
         wait_for(started,50)
         if debug:
             browser=pw.chromium.connect_over_cdp(f'http://127.0.0.1:{port}',timeout=15000)
-            page=next(p for c in browser.contexts for p in c.pages if p.url.startswith('https://editor.ark-architect.test/'))
+            # CDP can announce the navigation before the Playwright page has
+            # committed its URL. Pump events while waiting for the isolated host.
+            def window_ready():
+                if proc.poll() is not None:raise AssertionError('Editor closed during attachment')
+                for c in browser.contexts:
+                    for p in c.pages:
+                        if p.url.startswith('https://editor.ark-architect.test/'):return p
+                browser.new_browser_cdp_session().detach()
+            page=wait_for(window_ready,20)
             page.set_default_timeout(22000)
             page.on('pageerror',lambda e:issues.append(str(e)[:400]))
             page.on('console',lambda m:issues.append(m.text[:300]) if m.type=='error' else None)
