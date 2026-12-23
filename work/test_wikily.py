@@ -2,7 +2,7 @@
 from browser import *
 import hashlib,zipfile
 root=here.parent/'outputs'
-startfile=(root/'Wikily.html').as_uri()
+startfile=url+'?library=1#wikily' if desktop else (root/'Wikily.html').as_uri()
 data=json.loads((here/'wikily/cache/library.json').read_bytes())
 items=data['items']
 total=data['totals']
@@ -10,7 +10,7 @@ byid={w['id']:w for w in items}
 def check(p,browser):
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)[:180]))
- p.on('request',lambda r:errors.append(r.url[:120]) if r.url.startswith(('https:','http:')) else None)
+ p.on('request',lambda r:errors.append(r.url[:120]) if external_request(r) else None)
  p.on('dialog',lambda d:(errors.append(d.message[:130]),d.dismiss()))
  p.set_default_timeout(21000)
  p.goto(startfile,timeout=65000)
@@ -43,7 +43,7 @@ def check(p,browser):
   el('wkJump').fill('53');el('wkJump').press('Enter');assert el('wkJump').input_value()=='53'
   click('wkPrev');assert el('wkJump').input_value()=='52'
   click('wkReset')
-  if browser=='chrome':
+  if browser in ('chrome','webview2'):
    seen=[]
    for i in range(total['pages']):
     group=p.locator('#wkGrid [data-work]').evaluate_all('els=>els.map(e=>e.dataset.work)')
@@ -55,16 +55,19 @@ def check(p,browser):
    click('wkReset')
    print('All pages traversed. IDs match snapshot.',flush=True)
    # Decode every image actually embedded in the HTML with the browser.
-   bad=p.evaluate("""async () => {
-     const imgs=[...document.querySelectorAll('script[id^="wk-cover-"],script[id^="wk-model-"]')]
+   resources=json.loads((here/'wikily/cache/resources.json').read_bytes())
+   ids=['wk-cover-'+h for h in resources['pictures']]+['wk-model-'+h for h,x in resources['binaries'].items() if x.get('model')]
+   bad=p.evaluate("""async ids => {
+     const imgs=window.arkAssets?ids.map(id=>({id})):[...document.querySelectorAll('script[id^="wk-cover-"],script[id^="wk-model-"]')]
      const bad=[]
      for(let i=0;i<imgs.length;i+=30)await Promise.all(imgs.slice(i,i+30).map(async s=>{
        const img=new Image()
-       img.src='data:'+(s.dataset.mime||'image/jpeg')+';base64,'+s.textContent
+       img.src=window.arkAssets?arkAssets.url(s.id):'data:'+(s.dataset.mime||'image/jpeg')+';base64,'+s.textContent
        try{await img.decode();if(img.naturalWidth<1)bad.push(s.id)}catch{bad.push(s.id)}
      }))
      return [imgs.length,bad]
-   }""")
+   }""",ids)
+   assert bad[0]==len(ids)>0
    assert not bad[1],bad[1][:2]
    print('Browser image decodes OK',bad[0],flush=True)
   pick('[data-mode="pve"]');count(total['pve'])
@@ -72,7 +75,7 @@ def check(p,browser):
   click('wkReset')
   el('wkstatus').select_option('many');count(total['multi'])
   pick('[data-image="model"]')
-  assert el('wkGrid').locator('img').first.evaluate('e=>e.src.startsWith("data:image/jpeg")')
+  assert el('wkGrid').locator('img').first.evaluate('e=>window.arkAssets?e.src.startsWith(location.origin+"/assets/wk-model-"):e.src.startsWith("data:image/jpeg")')
   click('wkReset');el('wkstatus').select_option('unavailable')
   count(total['total']-total['works'])
   assert el('wkOpen').count()==0 and '失效' in text('wkInspect')
@@ -148,6 +151,11 @@ def check(p,browser):
   raise
 if __name__=='__main__':
  with sync_playwright()as pw:
+  if desktop:
+   b,p=native_page(pw,1560,942,'--gallery')
+   try:check(p,'webview2')
+   finally:b.close()
+   sys.exit(0)
   for ch in (sys.argv[1:]or ['chrome','msedge']):
    b=pw.chromium.launch(channel=ch,headless=True,args=['--enable-webgl','--use-angle=d3d11','--enable-unsafe-swiftshader'])
    try:

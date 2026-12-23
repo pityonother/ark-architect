@@ -31,15 +31,17 @@ metrics=r"""imgs=>imgs.map(img=>{
  return {title:img.closest('.skinTile').title,id:Number(img.dataset.thumb),painted,lit,edge,bright,translucent,glass:img.parentElement.classList.contains('glass')}
 })"""
 with sync_playwright() as pw:
-    b=pw.chromium.launch(channel=os.environ.get('ARK_CHANNEL','chrome'),headless=True,args=['--enable-webgl','--use-angle=d3d11','--enable-unsafe-swiftshader']+(['--disable-frame-rate-limit'] if scope=='building'else []))
-    p=b.new_page(viewport={'width':1540,'height':942})
-    p.context.set_offline(True)
+    if desktop:b,p=native_page(pw,1540,942)
+    else:
+        b=pw.chromium.launch(channel=os.environ.get('ARK_CHANNEL','chrome'),headless=True,args=['--enable-webgl','--use-angle=d3d11','--enable-unsafe-swiftshader']+(['--disable-frame-rate-limit'] if scope=='building'else []))
+        p=b.new_page(viewport={'width':1540,'height':942})
+        p.context.set_offline(True)
     errors=[]
     p.on('pageerror',lambda e:errors.append(str(e)[:180]))
-    p.on('request',lambda r:errors.append(r.url[:80]) if r.url.startswith(('https:','http:'))else None)
+    p.on('request',lambda r:errors.append(r.url[:80]) if external_request(r)else None)
     p.on('console',lambda m:errors.append(m.text[:170]) if m.type=='error'else None)
     p.set_default_timeout(35000)
-    p.goto(target.as_uri()+'#skins',timeout=85000)
+    p.goto(url+'#skins',timeout=85000)
     p.wait_for_selector('.skinTile')
     if scope=='building':p.locator('#skinBuild').click()
     elif scope!='decor':p.locator('#skinFilter').select_option('DecorBox_'+scope)

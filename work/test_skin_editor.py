@@ -2,18 +2,20 @@
 from browser import *
 import gzip
 target=Path(os.environ.get('ARK_TEST_HTML',here.parent/'outputs/ARK-Architect.html')).resolve()
-report=here/'output/skins'
+report=out if desktop else here/'output/skins'
 report.mkdir(parents=True,exist_ok=True)
 channel=os.environ.get('ARK_CHANNEL','chrome')
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(channel=channel,headless=True,args=['--enable-webgl','--use-angle=d3d11','--enable-unsafe-swiftshader'])
-    page=browser.new_page(viewport={'width':1520,'height':928},accept_downloads=True)
-    page.context.set_offline(True)
+    if desktop:browser,page=native_page(pw,1520,928)
+    else:
+        browser=pw.chromium.launch(channel=channel,headless=True,args=['--enable-webgl','--use-angle=d3d11','--enable-unsafe-swiftshader'])
+        page=browser.new_page(viewport={'width':1520,'height':928},accept_downloads=True)
+        page.context.set_offline(True)
     page.set_default_timeout(16000)
     errors=[]
     page.on('dialog',lambda dialog:(errors.append(dialog.message),dialog.dismiss()))
     page.on('pageerror',lambda error:errors.append(str(error.stack)[:580]))
-    page.on('request',lambda req:errors.append(req.url[:80]) if req.url.startswith(('http:','https:'))else None)
+    page.on('request',lambda req:errors.append(req.url[:80]) if external_request(req)else None)
     page.on('console',lambda m:errors.append(m.text[:250])if m.type=='error' else None)
     q=lambda id:page.locator('#'+id)
     click=lambda id:q(id).click()
@@ -51,7 +53,7 @@ with sync_playwright() as pw:
         assert f.value.suggested_filename.endswith('.arkwork')
         return f.value.path().read_bytes()
     try:
-        page.goto(target.as_uri()+'#skins',timeout=85000)
+        page.goto(url+'#skins',timeout=85000)
         page.wait_for_selector('.skinTile.selected img.loaded')
         page.wait_for_function("document.querySelectorAll('.skinTile img.loaded').length>=14")
         print('shelf',text('skinCount'),text('skinTotal'),flush=True)
@@ -187,7 +189,7 @@ with sync_playwright() as pw:
             print('Wikily #212 original 570 skins and full hammer roundtrip OK',flush=True)
             # Separate showroom storage, even when opened from the actual editor.
             home=project()
-            page.goto(target.as_uri()+'?showroom=1',timeout=85000)
+            page.goto(url+'?showroom=1',timeout=85000)
             q('skRestart').wait_for()
             showroom=lambda:json.loads(page.evaluate("()=>JSON.parse(localStorage.getItem('ark-architect:showroom:1')).templateText"))
             initial=showroom()

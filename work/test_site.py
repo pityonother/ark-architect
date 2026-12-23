@@ -12,7 +12,7 @@ with sync_playwright() as pw:
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('dialog',lambda d:errors.append(d.message))
- p.on('request',lambda r:errors.append(r.url[:100]) if r.url.startswith(('http:','https:')) else None)
+ p.on('request',lambda r:errors.append(r.url[:100]) if external_request(r) else None)
  def el(k):return p.locator('#'+k)
  def click(k):el(k).click()
  def fill(k,n):el(k).fill(str(n))

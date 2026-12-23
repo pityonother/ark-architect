@@ -2,10 +2,21 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 import json,sys,os
 here=Path(__file__).resolve().parent
-out=here/'output'/'playwright'
+desktop=os.environ.get('ARK_RUN_DESKTOP')=='1'
+out=here/'output'/('desktop/checks' if desktop else 'playwright')
 out.mkdir(parents=True,exist_ok=True)
-url=Path(os.environ.get('ARK_TEST_HTML',here.parent/'outputs'/'ARK-Architect.html')).resolve().as_uri()
+origin='https://editor.ark-architect.test/'
+url=origin+'index.html' if desktop else Path(os.environ.get('ARK_TEST_HTML',here.parent/'outputs'/'ARK-Architect.html')).resolve().as_uri()
+def external_request(r):
+ return r.url.startswith(('http:','https:')) and not (desktop and r.url.startswith(origin))
+def native_page(pw,width,height,*args):
+ from desktop.host_test import session
+ return session(pw,width,height,*args)
 def start(pw,width=1560,height=942):
+ if desktop:
+  b,p=native_page(pw,width,height)
+  p.on('dialog',lambda d:(print('DIALOG',d.message),d.dismiss()))
+  return b,p
  b=pw.chromium.launch(channel='chrome',headless=True,args=['--enable-webgl','--use-angle=d3d11','--enable-unsafe-swiftshader'])
  p=b.new_page(viewport={'width':width,'height':height},accept_downloads=True)
  p.on('pageerror',lambda e:print("ERROR",str(e)[:280],flush=True))
