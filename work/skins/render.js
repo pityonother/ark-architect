@@ -5,6 +5,8 @@ import {worldMatrix} from '../src/view.js'
 import {environment} from '../src/surface.js'
 import {Library} from './library.js'
 import {hasSkin} from '../exchange/base.js'
+import {palette} from '../paint/paint.js'
+const skinDyes=typeof __ARK_SKIN_DYES__==='undefined'?{}:__ARK_SKIN_DYES__
 
 const el=id=>document.getElementById('skin-'+id)
 function decompress(raw){
@@ -25,14 +27,26 @@ export function facing(p,n,idx,first=0,end=idx.length){
  }
  return weight?sum/weight:0
 }
+// PIE gives a double door two components facing opposite local Y. Some
+// cooked sets supply only one leaf. Never duplicate an already full-width
+// assembly, and never add the reflected leaf to the hammer entry list.
+export function drawParts(cat,a){
+ if(a.tag!=='Door_Double'||a.parts.length!==1||cat.sets[a.s]?.plugin!=='DollhouseDeluxe')return a.parts
+ const [key,p,mat]=a.parts[0],b=cat.models[key].bounds
+ const y=(b[0]+b[3])*p[4]/2+(b[1]+b[4])*p[5]/2+(b[2]+b[5])*p[6]/2+p[7]
+ const radius=(Math.abs(p[4])*(b[3]-b[0])+Math.abs(p[5])*(b[4]-b[1])+Math.abs(p[6])*(b[5]-b[2]))/2
+ if(radius<36||radius>66||Math.abs(Math.abs(y)-radius)>13)return a.parts
+ return [...a.parts,[key,p.map((v,i)=>i>=4&&i<=7?-v:v),mat]]
+}
 export function geometry(cat,a,get,flip=false){
  const geo=new T.BufferGeometry()
+ const parts=drawParts(cat,a)
  let n=0,m=0
- for(const [key]of a.parts){n+=cat.models[key].vertices;m+=cat.models[key].indices}
+ for(const [key]of parts){n+=cat.models[key].vertices;m+=cat.models[key].indices}
  const pos=new Float32Array(3*n),normal=new Float32Array(3*n),uv=new Uint16Array(2*n),indices=new (n>=65536?Uint32Array:Uint16Array)(m)
  const vec=new T.Vector3(),axis=flip?-1:1
  let v=0,j=0,slot=0,missingNormals=0
- for(const [key,p,mat]of a.parts){
+ for(const [key,p,mat]of parts){
   const {vertices:count,indices:len,bounds:b,groups}=cat.models[key],raw=get(key)
   const wide=count>=65536,size=wide?4:2
   if(raw.length!==13*count+size*len)throw Error('皮肤模型数据不完整')
@@ -136,10 +150,11 @@ export class Appearances{
    return tex
   },180)
  }
- mats(path,locked=false,gallery=false){
+ mats(path,locked=false,gallery=false,entry=null){
   const a=this.item(path),cat=this.lib.cat,s=cat.sets[a.s]
+  const dyes=skinDyes[s.plugin]
   const wire=!gallery&&this.view.wire,detail=gallery||(!wire&&!this.view.pieceColors&&this.view.surfaces.quality)
-  return a.parts.flatMap(p=>p[2].map(k=>{
+  return drawParts(cat,a).flatMap(p=>p[2].map(k=>{
    const d=cat.materials[k]
    const mat=new T.MeshStandardMaterial({side:T.DoubleSide,metalness:detail?d.metal:0,roughness:detail?Math.max(.1,d.rough):.73,wireframe:!!wire})
    if(detail){
@@ -148,6 +163,10 @@ export class Appearances{
     const pane=/glass|clearwindow/i.test(d.name)
     if(d.color)mat.color.fromArray(d.color)
     else mat.color.setHex(mat.map?0xffffff:pane?0x9cdbe7:d.metal>.5?0x92a0a6:0xb1aaa0)
+    if(entry?.colors?.length&&dyes&&String(dyes.version)===String(s.version)){
+     const slot=dyes.slots[d.name],id=entry.colors[slot]
+     if(Number.isInteger(slot)&&id&&palette[id])mat.color.fromArray(palette[id].linear)
+    }
     if(d.emissive||d.lit||/emissive|neon/i.test(d.name)){
      mat.emissive.fromArray(d.emissive||[1,1,1])
      mat.emissiveMap=this.texture(d.lit)

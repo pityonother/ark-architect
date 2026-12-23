@@ -1,0 +1,126 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace ArkArchitect;
+
+internal sealed partial class MainWindow
+{
+    private static readonly Regex JobId=new(@"\A\d{8}-\d{6}-[0-9a-f]{8}\z", RegexOptions.CultureInvariant);
+    private string Runs=>Path.Combine(options.Workspace,"DevKit");
+    private string Projects=>Path.Combine(options.Home,"Projects");
+
+    private static JsonElement? Sample(string path)
+    {
+        if(!File.Exists(path))return null;
+        // The worker atomically publishes snapshots. Readers must not block rename.
+        using var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+        if(f.Length>32*1024*1024)throw new IOException("验证记录超过本机读取上限。");
+        return JsonSerializer.Deserialize<JsonElement>(f);
+    }
+    private string? RunFolder(string? id)
+    {
+        if(string.IsNullOrEmpty(id)){
+            if(!Directory.Exists(Runs))return null;
+            id=Directory.EnumerateDirectories(Runs).Select(Path.GetFileName)
+                .Where(d=>d!=null && JobId.IsMatch(d)).OrderDescending(StringComparer.Ordinal).FirstOrDefault();
+            if(id==null)return null;
+        }
+        if(!JobId.IsMatch(id))throw new InvalidDataException("请指定有效的验证编号。");
+        var path=Path.Combine(Runs,id);
+        if(!Directory.Exists(path))return null;
+        if(File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            throw new InvalidDataException("验证目录不可重定向。");
+        return path;
+    }
+
+    private static bool StillRunning(string path,JsonElement? status)
+    {
+        if(status?.GetProperty("done").GetBoolean()==true)return false;
+        var launch=Sample(Path.Combine(path,"launch.json"));
+        if(launch==null)return DateTime.UtcNow-Directory.GetCreationTimeUtc(path)<TimeSpan.FromSeconds(12);
+        try {
+            using var p=Process.GetProcessById(launch.Value.GetProperty("pid").GetInt32());
+            return !p.HasExited && p.StartTime.ToUniversalTime().Ticks==launch.Value.GetProperty("started").GetInt64();
+        } catch(ArgumentException){return false;}
+          catch(InvalidOperationException){return false;}
+    }
+    private object StartRun(JsonElement arg)
+    {
+        var worker=Path.Combine(options.Home,"DevKit","worker.py");
+        var python=Environment.GetEnvironmentVariable("ARK_ARCHITECT_PYTHON")??
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                         "Programs","Python","Python313","python.exe");
+        if(!Path.IsPathFullyQualified(python)||!File.Exists(python)||!File.Exists(worker))
+            throw new FileNotFoundException("找不到本机 Python 或 DevKit 验证模块。可设置 ARK_ARCHITECT_PYTHON 为 python.exe 的完整路径。");
+        var active=RunFolder(null);
+        if(active!=null && StillRunning(active,Sample(Path.Combine(active,"worker.json"))))
+            throw new InvalidOperationException("本机工坊已有验证任务在运行。");
+        var parts=arg.GetProperty("parts");
+        var body=arg.GetProperty("body").GetString()!;
+        var fingerprint=arg.GetProperty("fingerprint").GetString()!;
+        if(parts.GetArrayLength() is <1 or >64 || body.Length>48*1024*1024 ||
+           !Regex.IsMatch(fingerprint,@"\A[0-9a-f]{64}\z"))throw new InvalidDataException("实测工程或分段不完整。");
+        var id=$"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}";
+        var folder=Path.Combine(Runs,id);
+        Directory.CreateDirectory(folder);
+        var job=new {id,parts,fingerprint,ledge=arg.GetProperty("ledge").GetBoolean(),snapTest=arg.GetProperty("snapTest").GetBoolean()};
+        File.WriteAllText(Path.Combine(folder,"project.arkwork"),body);
+        File.WriteAllBytes(Path.Combine(folder,"job.json"),JsonSerializer.SerializeToUtf8Bytes(job));
+        var start=new ProcessStartInfo(python){WorkingDirectory=Path.GetDirectoryName(worker)!,
+            UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden};
+        foreach(string token in new[]{"-I","-B","-X","utf8",worker,folder})start.ArgumentList.Add(token);
+        using var p=Process.Start(start)??throw new InvalidOperationException("无法启动 DevKit 验证。");
+        var launch=new {pid=p.Id,started=p.StartTime.ToUniversalTime().Ticks};
+        File.WriteAllBytes(Path.Combine(folder,"launch.json"),JsonSerializer.SerializeToUtf8Bytes(launch));
+        return new {id};
+    }
+    private object? Construction(string action,JsonElement arg)
+    {
+        if(action=="sitePhotos"){
+            var key=arg.GetProperty("key").GetString();
+            if(key is not ("clock" or "rose"))throw new InvalidDataException("没有对应的实测照片。");
+            string ImageUrl(string suffix)=>"data:image/jpeg;base64,"+
+                Convert.ToBase64String(File.ReadAllBytes(Path.Combine(Projects,key+"-"+suffix+".jpg")));
+            return new {site=ImageUrl("site"),preview=ImageUrl("preview")};
+        }
+        if(action=="collection"){
+            var list=Sample(Path.Combine(Projects,"index.json"));
+            var images=new Dictionary<string,string>();
+            foreach(var item in new[]{"rose","clock"}){
+                var cover=Path.Combine(Projects,item+".jpg");
+                if(File.Exists(cover))images[item]="data:image/jpeg;base64,"+Convert.ToBase64String(File.ReadAllBytes(cover));
+            }
+            return new {list,images};
+        }
+        if(action=="demoProject"){
+            var name=arg.GetProperty("key").GetString() switch{
+                "rose"=>"rose","clock"=>"clock","original"=>"original",
+                _=>throw new InvalidDataException("找不到该精选工程。")
+            };
+            return File.ReadAllText(Path.Combine(Projects,name+".arkwork"),Encoding.UTF8);
+        }
+        if(action=="hammerStart")return StartRun(arg);
+        var requested=arg.TryGetProperty("job",out var q)?q.GetString():null;
+        var path=RunFolder(requested);
+        if(action=="hammerFolder"){
+            string dir=arg.TryGetProperty("projects",out var c)&&c.GetBoolean()?Projects:
+                path??throw new InvalidDataException("找不到该次实测的目录。");
+            if(options.TestFolder==null)Process.Start(new ProcessStartInfo(dir){UseShellExecute=true});
+            return true;
+        }
+        if(path==null)return null;
+        var worker=Sample(Path.Combine(path,"worker.json"));
+        bool running=StillRunning(path,worker);
+        var cancel=Path.Combine(path,"cancel");
+        if(action=="hammerCancel"){
+            if(running && !string.IsNullOrEmpty(requested) && !File.Exists(cancel))
+                using(File.Open(cancel,FileMode.CreateNew,FileAccess.Write,FileShare.Read)){}
+            return running;
+        }
+        return new {id=Path.GetFileName(path),worker,running,cancelled=File.Exists(cancel),
+                    progress=Sample(Path.Combine(path,"progress.json")),summary=Sample(Path.Combine(path,"summary.json"))};
+    }
+}

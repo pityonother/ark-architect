@@ -2,7 +2,7 @@ import {createElement, X, History, Save, FolderOpen, Layers, Library, PanelTop, 
 import {parseTemplate} from '../exchange/exchange.js'
 import {share} from './share.js'
 
-const labels={home:'常用工程',gallery:'示例试阅',garden:'翼影庭院'}
+const labels={home:'常用工程',gallery:'示例试阅',garden:'翼影庭院',collection:'作品试阅'}
 const scopes=Object.keys(labels)
 const stamp=iso=>new Date(iso).toLocaleString('zh-CN',{hour12:false,month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
 const bytes=n=>((n||0)/1048576).toLocaleString('zh-CN',{maximumFractionDigits:1})+' MiB'
@@ -111,7 +111,7 @@ export function attachWorkspace(api,editor){
  }
  function open(){
   tab=scope;page=0
-  modal.innerHTML='<header><div><strong id="deskTitle">本机工作区</strong><small>ARK Architect　/　2.0.2</small></div><span class="spacer"></span>'+
+  modal.innerHTML='<header><div><strong id="deskTitle">本机工作区</strong><small>ARK Architect　/　2.1.0</small></div><span class="spacer"></span>'+
    link('deskClose','',X,'quiet')+'</header>'+
    '<div class="desk-main"><section><div class="desk-current"><div>'+icon(Layers)+'<b>'+esc(editor.project().name||'未命名建筑')+'</b>'+
    '<span>'+editor.project().entries.length+' 件</span></div>'+link('deskSave','留存版本',Save,'primary')+'</div>'+
@@ -155,5 +155,6 @@ export function attachWorkspace(api,editor){
   display().catch(failure)
  }
  main.onclick=open
+ api.openBody=openBody
  if(boot.requested)openBody(boot.requested).catch(failure)
 }

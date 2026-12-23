@@ -110,7 +110,10 @@ export function stageFiles(t,layers,locked,site,plan=null){
   const done=new Set(previous)
   const found=plan&&ids.find(i=>done.has(plan.rows[i]?.parent))
   let i=ids[0],j=previous[0],method='reference'
+  const marked=new Set(manifest.snapOrder)
+  const anchor=ids.filter(k=>marked.has(k)),prior=previous.filter(k=>marked.has(k))
   if(found!=null){i=found;j=plan.rows[i].parent;method='dependency'}
+  else if(anchor.length===1&&prior.length===1){i=anchor[0];j=prior[0];method='anchor'}
   else{
    let min=Infinity
    for(const k of ids.slice(0,60)){
@@ -137,7 +140,7 @@ export function stageFiles(t,layers,locked,site,plan=null){
   previous.push(...g.ids)
   guide.push(n+'　'+g.name+' · '+g.ids.length+' 件')
   for(const a of anchors)guide.push('　#'+a.sourceIndex+'　'+a.structure.split('.').pop()+'　XYZ '+[a.loc.x,a.loc.y,a.loc.z].map(v=>v.toFixed(2)).join(' / ')+'　偏航 '+a.rot.yaw.toFixed(2)+'°')
-  if(link)guide.push('　'+(link.method==='dependency'?'推演前件':'对位参照，未判定吸附')+' #'+link.previous.sourceIndex+' → #'+link.current.sourceIndex+'　局部 ΔXYZ '+[link.delta.x,link.delta.y,link.delta.z].map(v=>v.toFixed(2)).join(' / ')+'　Δ偏航 '+link.delta.yaw.toFixed(2)+'°')
+  if(link)guide.push('　'+(link.method==='dependency'?'推演前件':link.method==='anchor'?'模板指定吸附参照':'对位参照，未判定吸附')+' #'+link.previous.sourceIndex+' → #'+link.current.sourceIndex+'　局部 ΔXYZ '+[link.delta.x,link.delta.y,link.delta.z].map(v=>v.toFixed(2)).join(' / ')+'　Δ偏航 '+link.delta.yaw.toFixed(2)+'°')
   guide.push('')
  }
  guide.push('编辑器可直接导入本 ZIP 恢复未锁定构件及场地。请保留完整文件与编号。对位表中 world 为预估世界坐标，loc 是模板内坐标。')

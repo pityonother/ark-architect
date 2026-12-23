@@ -76,7 +76,7 @@ const num=n=>+n.toFixed(3)
 const materialSeed=$('materialSeed')?JSON.parse(strFromU8(decode('materialSeed'))):null
 const browsing=new URLSearchParams(location.search).get('library')==='1'
 const showroom=!!data.skinStats&&new URLSearchParams(location.search).get('showroom')==='1'
-const storageKey=showroom?'ark-architect:showroom:1':browsing?'ark-architect:library-draft:1':'ark-architect:local:1'
+const storageKey=desktop?.storage??(showroom?'ark-architect:showroom:1':browsing?'ark-architect:library-draft:1':'ark-architect:local:1')
 const ruleStats=summarizeRules(catalog)
 let t,ref=-1,locked=new Set(),selected=new Set(),history=[],future=[],tool='pick',panel='properties',brush=paths.find(p=>db[p].tag==='Floor_Square'&&materialTier(p)==='泰克'),brushAngle=0
 let hovering=-1,cycle=0,prevHit=-1,placement=null,lastEv,report=null,revision=0,showSnaps=false,byItem=false,stash=null
@@ -235,7 +235,7 @@ function rebuild(){
 function refresh(){
  stopPlay();phase=null;analysis=null;trace=false;wire=[];revision++;report=null;hovering=-1;placement=null;view.preview([]);txt('hint','')
  txt('project',t.name||'未命名建筑')
- terrain.sync();rebuild();renderPanel();saveDraft()
+ terrain.sync();rebuild();renderPanel();saveDraft();desktop?.syncTour?.()
 }
 function edit(cb){
  const s=snapshot()
@@ -942,6 +942,7 @@ function exportDialog(){
  (custom?'<label>外观<select id="skExport">'+opt('all','保留全部皮肤 · 含未实测变体')+opt('observed','仅保留有同款模板记录的皮肤')+opt('bare','仅导出基础建筑和箱体')+'</select></label><div id="skExportNote"></div>':'')+
   '<div id="exportVersion" class="note" hidden></div><p>'+(custom?'当前工程带有皮肤，导出沿用工程顺序。分段 ZIP 始终使用工程原有的外观。':'整栋与示例库换材结果完全一致时自动采用施工版，局部和锁定工程保留当前顺序。')+''+(analysis?'全工程施工推演待核 '+analysis.plan.pending.length+' 件，碰撞提示 '+analysis.collisions.issues.length+' 对。':'可先用右侧「检查」复核支撑和碰撞。')+'</p><div id="exportSummary"></div><textarea id="json" readonly></textarea><div id="exportMsg" class="note">在 PC 版方舟模板锤的模板选择界面使用 Import。文件不写入游戏存档。</div>'+
  row(btn('getJSON','下载 JSON')+btn('copyJSON','复制模板锤数据','primary'))+
+ (desktop?.directStages?btn('allStages','按工程分组导出分段 ZIP · 保留外观','whole primary'):'')+
  btn('goStages','超过 2,000 件，转到分段导出','whole primary'))
  let revision=0,edition=null
  async function update(){
@@ -963,6 +964,12 @@ function exportDialog(){
   $('json').value=a.errors.length||n>2000?'':stringifyTemplate(section)
   $('json').hidden=$('exportMsg').hidden=n>2000
   $('goStages').hidden=n<=2000
+  if($('allStages')){
+   $('allStages').hidden=n<=2000||!!a.errors.length||n!==E().length||locked.size>0||
+    $('range').value==='select'||!!custom&&$('skExport').value!=='all'
+   $('goStages').classList.toggle('primary',$('allStages').hidden)
+   txt('goStages','查看分段或调整对位')
+  }
   $('getJSON').disabled=$('copyJSON').disabled=!!a.errors.length||!n||n>2000
   if(a.errors.length&&n<=2000||!n||n!==E().length||locked.size||$('range').value==='select'||!data.fleet||custom)return
   const box=$('exportVersion')
@@ -994,6 +1001,7 @@ function exportDialog(){
  if(custom)$('skExport').onchange=update
  update()
  on('goStages',()=>{close();setPanel('terrain');terrain.changePage('stage')})
+ if($('allStages'))on('allStages',()=>desktop.directStages().catch(e=>toast(e.message)))
  on('getJSON',()=>edition?download(edition.content,edition.filename,edition.type):download($('json').value,'.json'))
  on('copyJSON',async()=>{
   const copy=$('json');copy.focus();copy.select()
@@ -1014,7 +1022,7 @@ on('guide',()=>modal('方舟建筑工坊 · 操作指南',
  (skins?block('09　皮肤与装饰箱',note('按 K 打开皮肤库。「同系列」展开全部变体。可旋转大图、叠加箱体，也可指定小、中、大箱。放置时 R 旋转，Q / E 沿表面微调，单击连续摆放，Esc 结束。选中后可换皮肤、切换箱体、调整坐标。B 继续放同款。保存工程保留全部皮肤。示例库和模板锤导入默认使用原建筑，需要保留原作外观时请勾选「保留原皮肤」。')):'')+
  block(skins?'10　预览范围':'09　预览范围',note('按 L 切换日光或夜景，调整曝光、发光和玻璃浓度。预览采用本机 DevKit 模型、UV、法线、材质参数与贴图，光照、材质混合和翻面为近似表现。灯光、染色和活动组件不保证外观一致。检查仅供编辑参考，未在游戏内验证施工。示例来自 Wikily，点击实拍对照查看原作。'))))
 window.addEventListener('keydown',e=>{
- if($('dialog').open||$('wk').open||$('skinDialog').open)return
+ if(document.querySelector('dialog[open]'))return
  if(e.key==='Escape'&&!$('lookPanel').hidden){$('lookClose').click();canvas.focus();return}
  if(e.key==='Escape'&&tool!=='pick'){e.preventDefault();cancelTool();canvas.focus();return}
  if(/input|select|textarea/i.test(e.target.tagName))return
@@ -1047,6 +1055,7 @@ if(materialSeed){
  }catch(e){if(desktop)throw e;console.warn(e);starter()}
 }
 desktop?.attach({toast,modal,close,esc,snapshot,read:s=>loadText(s,false,true),flags:()=>({ref,locked}),project:()=>t,view,skins,ensureGallery,
+ locate:ids=>choose(ids,true),download,refreshStatus,site:()=>terrain.site,
  importFile:()=>importDialog(),openSkin:()=>skinStudio.open(),samplePicker})
 $('loading').remove()
 // A report can open the site panel or the non-destructive GTP chooser.

@@ -23,15 +23,16 @@
 - **`v2.0.0` 可配套恢复桌面程序和资源**。桌面版完整快照另含基础缩略图和原始构建输入。旧版 HTML 继续用 v1.0.1 恢复。个人草稿、收藏和历史版本不会进入程序发布快照。
 - **`v2.0.1` 更新泰克屋檐与镜头预览**。界面和查看器采用新的发光遮罩，三张构件缩略图随资源库更新。与 2.0.0 使用同一个原生宿主。
 - **`v2.0.2` 更新原生模板读取器**。支持游戏保存的皮肤数值与名称参数。沿用 2.0.1 资源包和原生宿主，保留过去的工作区。
+- **`v2.1.0` 加入本机自动施工实测和双锤工程**。快照包含 `Projects` 本地精选、照片、原生模板和 `DevKit` 验证脚本。个人工作区的实测历史不进入发布快照。连接器、DevKit 和 Python 仍为本机工具。
 
 ## 桌面版
 
 以下操作在仓库根目录执行。恢复结果位于 `local-data/restores/desktop-copy/`，目录内的程序通过相对路径找到同版资源。要恢复其他版本，替换版本号并另选空目录名。完整重建另需同一提交的源码和依赖。恢复目录内没有开发工具时请勿运行资源刷新。
 
 ```powershell
-python -B tools/local_data.py verify v2.0.2
-python -B tools/local_data.py verify v2.0.2 --live
-python -B tools/local_data.py restore v2.0.2 desktop-copy --app-only
+python -B tools/local_data.py verify v2.1.0
+python -B tools/local_data.py verify v2.1.0 --live
+python -B tools/local_data.py restore v2.1.0 desktop-copy --app-only
 python -B tools/verify_desktop.py local-data/restores/desktop-copy/outputs/ARK-Architect-V2
 ```
 

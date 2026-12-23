@@ -53,6 +53,14 @@ internal sealed partial class MainWindow
                     break;
                 case "stats":
                     result=catalog.Stats();break;
+                case "collection":
+                case "sitePhotos":
+                case "demoProject":
+                case "hammerStart":
+                case "hammerPoll":
+                case "hammerCancel":
+                case "hammerFolder":
+                    result=await Task.Run(()=>Construction(action,arg));break;
                 case "folder":
                     var dir=arg.GetProperty("target").GetString() switch {
                         "library"=>catalog.Folder,
@@ -71,7 +79,7 @@ internal sealed partial class MainWindow
                     break;
                 case "navigate":
                     var suffix=arg.GetProperty("target").GetString() switch{
-                        "home"=>"","garden"=>"?showroom=1","gallery"=>"?library=1#wikily",
+                        "home"=>"","garden"=>"?showroom=1","gallery"=>"?library=1#wikily","collection"=>"?collection=1",
                         _=>throw new InvalidDataException()
                     };
                     generation++;

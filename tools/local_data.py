@@ -54,6 +54,7 @@ def inputs(profile):
         from verify_desktop import library_of
         for src in inputs('all'):
             if src.is_relative_to(WORK):yield src
+        yield WORK/'output/skins/index/deluxe-dyes.json'
         thumbnails=read(THUMBS/'index.json')
         yield THUMBS/'index.json'
         for thumb in sorted(set(thumbnails.values())):

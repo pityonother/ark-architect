@@ -49,7 +49,7 @@ internal sealed class Options
         // A restored copy must not pick up another installation's browser drafts or favorites.
         var profile=Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Workspace.ToUpperInvariant())))[..16];
         UserData=Path.Combine(TestFolder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ArkArchitect","v2",profile),"WebView");
-        Entry=args.Contains("--garden")?"?showroom=1":args.Contains("--gallery")?"?library=1#wikily":
+        Entry=args.Contains("--rose")?"?collection=1":args.Contains("--garden")?"?showroom=1":args.Contains("--gallery")?"?library=1#wikily":
             args.Contains("--skins")?"#skins":args.Contains("--empty") && TestFolder!=null?"?empty=1":"";
         InitialFile=args.FirstOrDefault(f=>f.EndsWith(".arkwork",StringComparison.OrdinalIgnoreCase)&&File.Exists(f));
     }
@@ -89,7 +89,7 @@ internal sealed partial class MainWindow : Window, IDisposable
             config.GetProperty("indexSha256").GetString()??throw new InvalidDataException("资源索引未签名。"));
         workspace=new Workspace(opts.Workspace);
         initial=opts.InitialFile;
-        Title="ARK Architect   ·   方舟建筑工坊    2.0";
+        Title="ARK Architect   ·   方舟建筑工坊    2.1";
         Background=new SolidColorBrush(Color.FromRgb(16,25,35));
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Width=Math.Min(SystemParameters.WorkArea.Width*.94,1740);

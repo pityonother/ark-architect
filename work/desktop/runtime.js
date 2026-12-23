@@ -1,5 +1,6 @@
 import {gunzipSync,strFromU8} from 'fflate'
 import {attachWorkspace} from './workspace.js'
+import {attachLab} from './lab.js'
 import {Library} from '../skins/library.js'
 import {garden} from '../skins/garden.js'
 
@@ -7,8 +8,8 @@ import {garden} from '../skins/garden.js'
 // the private origin with typed GETs, never message payloads or arbitrary paths.
 const native=window.chrome?.webview
 const query=new URLSearchParams(location.search)
-const scope=query.get('showroom')==='1'?'garden':query.get('library')==='1'?'gallery':'home'
-const storage={home:'ark-architect:local:1',garden:'ark-architect:showroom:1',gallery:'ark-architect:library-draft:1'}[scope]
+const scope=query.get('collection')==='1'?'collection':query.get('showroom')==='1'?'garden':query.get('library')==='1'?'gallery':'home'
+const storage={home:'ark-architect:local:1',garden:'ark-architect:showroom:1',gallery:'ark-architect:library-draft:1',collection:'ark-architect:collection:1'}[scope]
 const waiting=new Map()
 let serial=0
 native?.addEventListener('message',({data})=>{
@@ -177,6 +178,7 @@ async function start(){
  let draft=boot.draft
  if(!draft)try{draft=localStorage.getItem(storage)}catch{}
  latest=boot.draft
+ if(scope==='collection'&&!draft&&native)draft=await send('demoProject',{key:'rose'})
  const empty=boot.testing&&query.get('empty')==='1'
  if(empty)draft=JSON.stringify({arkArchitect:1,locked:[],ref:-1,survey:null,templateText:JSON.stringify({
   dataVersion:1,name:'Empty performance study',creator:'Player',description:'',miscData:'',snapOverrides:[],entries:[]
@@ -194,7 +196,11 @@ async function start(){
  }
  else{await warm(['sample-5']);await prepare(core.examples[5])}
  const api={core,draft,scope,storage,boot,url,read,binary,decode,json,warm,stats,send,mirror,prepare,terrain,skinLibrary,watchLoads,
-  native:!!native,attach:editor=>attachWorkspace(api,editor)}
+  native:!!native,attach:editor=>{
+   if(boot.testing)api.testView=editor.view
+   attachWorkspace(api,editor)
+   if(native)attachLab(api,editor)
+  }}
  window.arkAssets=api
  const script=document.createElement('script');script.src='editor.js'
  script.onerror=()=>failure(Error('程序文件不完整'))

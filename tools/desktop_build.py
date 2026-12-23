@@ -8,8 +8,16 @@ THUMBS=OUT/'thumbs'
 LIVE=ROOT/'outputs/ARK-Architect-V2'
 LIBS=STORE/'libraries'
 EXE='ARK Architect.exe'
+PROJECTS=OUT/'projects'
+WORKER=['DevKit/'+name+'.py' for name in ('report','scene','verdict','worker')]
+EXAMPLES=['Projects/'+name for name in (
+    'index.json','clock.arkwork','original.arkwork','rose.arkwork','clock.jpg','rose.jpg',
+    'clock.json','original.json','clock.template','01-base.json','02-part.json','RoseWalk.zip',
+    '01-base.template','02-part.template','alignment.json','读取说明.txt',
+    'clock-site.jpg','clock-preview.jpg','rose-site.jpg','rose-preview.jpg','实测说明.md','备料表.md')]
 FILES=[EXE,'App/index.html','App/bootstrap.js','App/editor.js','App/styles.css','App/viewer.js',
-       'App/viewer.html','App/licenses.txt','从旧版迁移.html','刷新本机资源库.cmd','快速入门.md','library.json']
+       'App/viewer.html','App/licenses.txt','从旧版迁移.html','刷新本机资源库.cmd','打开作品试阅.cmd','快速入门.md',
+       *WORKER,*EXAMPLES,'library.json']
 PAIR=('catalog.db','resources.pack')
 
 def call(*args,cwd=ROOT,env=None):
@@ -69,9 +77,15 @@ def make(stage,lib,assets_only,reuse_host=False):
             call('dotnet','restore','desktop/ArkArchitect.csproj','--locked-mode','--nologo','-v','minimal')
             call('dotnet','publish','desktop/ArkArchitect.csproj','--no-restore','--nologo','-o',stage,'-c','Release','-v','minimal')
         call('node','desktop/bundle.cjs',stage/'App',cwd=WORK)
+        for name in WORKER:
+            put(stage/name,(WORK/'devkit'/Path(name).name).read_bytes())
+        projects=PROJECTS if (PROJECTS/'index.json').is_file() else LIVE/'Projects'
+        for name in EXAMPLES:
+            put(stage/name,(projects/Path(name).name).read_bytes())
         shutil.copyfile(WORK/'desktop/migrate.html',stage/'从旧版迁移.html')
         shutil.copyfile(ROOT/'docs/desktop.md',stage/'快速入门.md')
         (stage/'刷新本机资源库.cmd').write_bytes((WORK/'desktop/Refresh.cmd').read_bytes().replace(b'\r\n',b'\n').replace(b'\n',b'\r\n'))
+        (stage/'打开作品试阅.cmd').write_bytes((WORK/'desktop/Rose.cmd').read_bytes().replace(b'\r\n',b'\n').replace(b'\n',b'\r\n'))
     (stage/'library.json').write_bytes(config(stage,lib))
     for name in FILES:
         if not (stage/name).is_file():raise IOError('Missing compiled file: '+name)
@@ -134,6 +148,10 @@ def main():
     env={**os.environ,'ARK_V2_EXE':str(stage/EXE)}
     call(sys.executable,'-B','desktop/host_test.py','--empty',cwd=WORK,env=env)
     call(sys.executable,'-B','desktop/host_test.py',cwd=WORK,env=env)
+    if not args.library_only:
+        call(sys.executable,'-B','desktop/lab_test.py',cwd=WORK,env=env)
+        call(sys.executable,'-B','desktop/hammer_roundtrip.py',stage/'Projects',
+             '--exe',stage/EXE,'--exact-bytes',cwd=WORK,env=env)
     print('VERIFIED DESKTOP',stage/EXE)
     if args.install:install(stage,lib,args.library_only)
 if __name__=='__main__':main()

@@ -39,7 +39,7 @@ internal sealed class Workspace : IDisposable
         setup.ExecuteNonQuery();
     }
 
-    private static string Scope(string scope) => scope is "home" or "gallery" or "garden" ? scope :
+    private static string Scope(string scope) => scope is "home" or "gallery" or "garden" or "collection" ? scope :
         throw new InvalidDataException("未知工作区。");
     private static string Checksum(byte[] bytes)=>Convert.ToHexStringLower(SHA256.HashData(bytes));
     public long Save(string scope, string text, string kind)

@@ -92,7 +92,55 @@ export class View{
   if(this.frame)return
   this.frame=requestAnimationFrame(now=>{this.frame=null;this.motion?.before(now);this.render()})
  }
+ // Tour cameras are expressed in the same centimetre axes as hammer files.
+ seamMark(show){
+  if(show&&!this.seam){
+   const pair=this.seam=new T.Group()
+   this.scene.add(pair)
+   const rim=new T.PlaneGeometry(294,294)
+   for(const [x,color]of [[150,0xf59c32],[-150,0x06afa5]]){
+    const plate=new T.Mesh(rim,new T.MeshBasicMaterial({color,transparent:true,opacity:.36,
+     depthTest:false,depthWrite:false,toneMapped:false}))
+    const edge=new T.LineSegments(new T.EdgesGeometry(rim),new T.LineBasicMaterial({color,
+     transparent:true,depthTest:false,depthWrite:false,toneMapped:false}))
+    plate.rotation.x=-Math.PI/2;plate.position.set(x,57,0)
+    plate.renderOrder=100;edge.renderOrder=101;plate.add(edge);pair.add(plate)
+   }
+  }
+  if(this.seam)this.seam.visible=!!show
+  if(!show)this.hideLegend?.()
+  this.draw()
+ }
+ visit(eye,aim,fov){
+  this.mode='iso'
+  if(this.cam!==this.persp)this.setCamera(this.persp)
+  const c=this.cam
+  c.fov=fov;c.near=.5;c.far=250000
+  c.position.copy(W(...eye));this.controls.target.copy(W(...aim))
+  c.updateProjectionMatrix();this.controls.update();this.draw(true)
+ }
+ lawn(show){
+  if(!this.grass&&show){
+   const cat=this.appearances?.lib?.cat
+   // GroundGrass is a seamless ground tile. Grass_MI is a leaf atlas.
+   const key=Object.values(cat?.materials||{}).find(m=>m?.map==='bf51e15d73f7b150f317974197')?.map
+   const span=400000,geo=new T.CircleGeometry(span/2,128)
+   const uv=geo.getAttribute('uv')
+   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*span/720,uv.getY(i)*span/720)
+   const mat=new T.MeshStandardMaterial({color:key?0xc2ffaf:0x698956,roughness:1,
+    map:key?this.appearances.texture(key):null})
+   const grass=this.grass=new T.Mesh(geo,mat)
+   grass.rotation.x=-Math.PI/2;grass.position.y=0;grass.receiveShadow=true;this.scene.add(grass)
+  }
+  if(this.grass){
+   this.grass.visible=show
+   this.scene.fog=show?new T.Fog(0x99acb2,10200,28200):null
+   this.draw(true)
+  }
+ }
  frameView(mode=this.mode, selection, direction, margin=1.29){
+  if(this.seam?.visible)this.seamMark(false)
+  this.persp.fov=36
   this.mode=mode;const box=new T.Box3()
   this.rows.forEach((r,i)=>{if(r&&(!selection?.size||selection.has(i)))box.union(r.box)})
   if(box.isEmpty())box.set(W(-800,-800,0),W(800,800,500))
@@ -155,7 +203,7 @@ export class View{
   g.computeBoundingBox();g.computeBoundingSphere();this.cache.set(key,g);return g
  }
  mats(p,locked,thumbnail=false,e){
-  if(p.startsWith('@skin/'))return this.appearances.mats(p,locked,thumbnail)
+  if(p.startsWith('@skin/'))return this.appearances.mats(p,locked,thumbnail,e)
   const dyes=dyeColors(e)
   const a=this.data.meshes[p],tier=materialTier(p)
   const mat=(slot,i=0)=>{
@@ -181,7 +229,8 @@ export class View{
   entries.forEach((e,i)=>{
    if(!filter(e,i))return
    const p=this.model(e)
-   const geo=this.geo(p,e.bIsFlipped),matrix=worldMatrix(e),key=p+'|'+locked.has(i)+'|'+!!e.bIsFlipped+'|'+(e.colors?.length?dyeColors(e).join('/'):'' )
+   const dyeKey=e.colors?.length?(p.startsWith('@skin/')?e.colors:dyeColors(e)).join('/'):''
+   const geo=this.geo(p,e.bIsFlipped),matrix=worldMatrix(e),key=p+'|'+locked.has(i)+'|'+!!e.bIsFlipped+'|'+dyeKey
    const row={matrix,p,e,i,box:geo.boundingBox.clone().applyMatrix4(matrix)}
    this.bounds.union(row.box);this.rows[i]=row
    if(!buckets.has(key))buckets.set(key,[])
