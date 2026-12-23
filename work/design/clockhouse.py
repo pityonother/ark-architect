@@ -14,8 +14,25 @@ X, Y = -118.9435, -223.5829
 SLOPES = [60, 548, 562, 407, 516, 440, 578, 171, 144, 539, 254]
 FRAMES = [424, 180]
 POSTS = [377, 141, 279, 396, 206, 172, 432]
-STACK = [608, 609, 607, 611, 610, 612, 613, 614]
+STACK = [608, 609, 607, 610, 611, 612, 613, 614]  # bottom to top
 CROSS = [345, 447, 253, 341, 542, 451, 247, 446, 344, 373, 340, 281]
+
+
+def adjustments(original, repaired):
+    """Keep selection groups synchronized with the actual diff and the source IDs."""
+    groups = [
+        dict(label='取消翻转', ids=SLOPES + FRAMES),
+        dict(label='缩短立柱', ids=POSTS),
+        dict(label='栏杆避让', ids=[100, 336]),
+        dict(label='屋面接缝', ids=[487, 568] + CROSS + list(range(615, 627))),
+        dict(label='水箱与承台', ids=STACK[:3] + [627]),
+    ]
+    ids = [i for group in groups for i in group['ids']]
+    before = original['entries']
+    changed = [i for i, v in enumerate(repaired['entries']) if i>=len(before) or v!=before[i]]
+    if sorted(ids)!=changed:
+        raise ValueError('调整分组未覆盖实际改动，无法发布')
+    return groups
 
 
 def repair(original, paths):
@@ -78,14 +95,20 @@ def repair(original, paths):
                 roof('BP_Roof_Half_Thatch', d*375, sign*w, 1950-w, -90 if sign>0 else 90)
                 roof('BP_Roof_Half_Thatch', sign*w, d*375, 1950-w, 180 if sign>0 else 0)
 
-    # The chimney is a stack of water tank pieces. Provide an actual level
-    # support instead of asking the bottom one to intersect the inclined roof.
+    # The original first tank intersects roof #438. Reuse it inside the ground
+    # floor against the rear wall, on foundation #112, clear of the ladder.
+    # Place a level support on the existing eaves. Only the next two rings
+    # need to move up. Keep the upper five actors at their exact original poses.
     tile(134, 'Thatch_Ceiling', -300, -750, 1500, 0)
-    rise = 1505 - original['entries'][608]['loc']['z']
-    for i in STACK:
-        revise(i, dz=rise)
+    rows[608]['loc'] = dict(x=X-300, y=Y-150, z=455)
+    rise = 1505 - original['entries'][609]['loc']['z']
+    revise(609, dz=rise)
+    revise(607, dz=rise/2)
     assert len(rows) == 628
-    assert sum(a != b for a,b in zip(rows, original['entries'])) == 44
+    assert sum(a != b for a,b in zip(rows, original['entries'])) == 39
+    assert all(rows[i] == original['entries'][i] for i in STACK[3:])
+    assert all(rows[i]['loc'][k] == original['entries'][i]['loc'][k]
+               for i in STACK[1:] for k in ('x','y'))
     assert all(all(a[k] == b[k] for k in ('skin', 'skinId', 'skinVariant', 'skinData', 'colors'))
                for a,b in zip(rows, original['entries']))
     return t

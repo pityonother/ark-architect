@@ -1,6 +1,6 @@
 import {createElement, X, FlaskConical, ArrowUpRight, CircleCheck, Play, FolderOpen, Download, Crosshair, Layers, Ban} from 'lucide'
 import {attachTour} from './tour.js'
-import {prepareJob} from './plan.js'
+import {prepareJob,skinTally} from './plan.js'
 
 const q=id=>document.getElementById(id)
 const icon=i=>createElement(i).outerHTML
@@ -46,7 +46,7 @@ export function attachLab(api,editor){
   deck.innerHTML='<div class="labCards">'+showExample('rose','绯蔷宫 · 玫瑰花走廊','工坊设计　/　2,148 件　·　两锤',
     '沿七重花拱走进玻璃中殿。花廊参考长情的视频，双塔与花房为新设计。外观需 Deluxe Dreamhouse。')+
    showExample('clock','蒸汽朋克小屋','LolsAtLance　/　Wikily #212　·　施工版',
-    '保留原皮肤，修整交叉屋面、栏杆与烟囱支座。双标高测试场地，施工版 628 件。封面为 DevKit 现场。')+
+    '保留原皮肤和烟囱顶高度，修整屋面和栏杆。施工版 628 件，需两处落地标高。封面为 DevKit 现场。')+
    '</div><div class="labNote"><div><strong>原作剩下的 14 件</strong>'+
    '<p>放宽碰撞后仍有 10 面斜墙和 2 个短门框卡在翻转检查。2 扇木门又依赖门框。默认碰撞下还要处理其他 26 件。</p></div>'+
    action('original-issues','定位这 14 件')+'</div>'
@@ -96,7 +96,7 @@ export function attachLab(api,editor){
  const locate=(ids,name)=>'<button class="labLocate" data-locate="'+(selection.push(ids)-1)+'">'+icon(Crosshair)+esc(name)+' · '+count(ids.length)+'</button>'
  function report(r,tag){
   const ok=r.verified
-  const skin=r.skins?r.skins-r.skinDifferences.length:0
+  const skin=skinTally(plan,r)
   const exact=r.stages.length===r.stageCount&&r.stages.every(s=>s.nativeRoundtrip&&!s.changed.length)
   const snap=r.stages[1]
   const painted=r.observedPaint??0
@@ -112,7 +112,8 @@ export function attachLab(api,editor){
    pair('最大位置偏差',r.built?(r.maxPosition?.toFixed(4)??'—')+' cm':'未测')+
    (snap?.snapped&&snap.displacement!=null?pair('次锤横移 '+count(snap.lateralTrial)+' cm 后吸附','原点偏差 '+snap.displacement.toFixed(3)+' cm'):'')+
    (models?.total?pair('工坊本机外观模型',count(models.resolved)+' / '+count(models.total)):'')+
-   (r.skins?pair('DevKit 实体皮肤类匹配',count(skin)+' / '+count(r.skins)):'')+
+   (skin.wanted?pair('DevKit 实体皮肤类匹配',count(skin.matched)+' / '+count(skin.wanted)):'')+
+   (skin.unbuilt?pair('尚无实体可核对的皮肤',count(skin.unbuilt)+' 件'):'')+
    (painted?pair('指定染色记录匹配',count(painted-r.paintDifferences.length)+' / '+count(painted)):'')+
    (r.flipDifferences.length?pair('翻转不一致',count(r.flipDifferences.length)):'')+
    (r.variantDifferences?.length?pair('结构变体不一致',count(r.variantDifferences.length)):'')+'</div>'+
@@ -126,6 +127,11 @@ export function attachLab(api,editor){
    by.get(a.reason).push(a.index)
   }
   let rows=kind==='original'?'<h4>原件中最后 14 件的位置</h4><div class="locates">'+catalog.list.original.groups.map(g=>locate(g.ids,g.label)).join('')+'</div>':''
+  if(kind==='clock'&&catalog.list.clock.groups){
+   rows+='<h4>施工版调整 · 原件改动 39 件，新增 13 件</h4>'+
+    '<p>一只水箱移至一楼，烟囱最上方五件原位保留。点击分组在建筑上查看。</p>'+
+    '<div class="locates">'+catalog.list.clock.groups.map(g=>locate(g.ids,esc(g.label))).join('')+'</div>'
+  }
   if(by.size)rows+='<h4>本次未完成的构件</h4><div class="locates">'+[...by].map(([name,ids])=>locate(ids,name)).join('')+'</div>'
   return rows
  }

@@ -75,6 +75,12 @@ class TestVerification(unittest.TestCase):
                confirmed=True,nativeRoundtrip=True,remainingAfterComplete=1)
         scene=dict(stages=[s],state='complete',total=1,stageCount=1,defaultCollision=True,diagnostic=False)
         self.assertTrue(summarize(scene)['verified'])
+        for retained in [None,0,2]:
+            changed=dict(scene,stages=[dict(s,remainingAfterComplete=retained)])
+            self.assertFalse(summarize(changed)['verified'])
+        two=dict(scene,total=2,stageCount=2,stages=[s,dict(s,remainingAfterComplete=2)])
+        self.assertTrue(summarize(two)['verified'])
+        self.assertFalse(summarize(dict(two,stages=[s,s]))['verified'])
         for k,v in [('stageCount',2),('total',2),('diagnostic',True),('defaultCollision',False),('state','partial')]:
             self.assertFalse(summarize(dict(scene,**{k:v}))['verified'])
 

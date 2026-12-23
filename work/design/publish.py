@@ -78,7 +78,7 @@ def main():
     ap.add_argument('jobs',type=Path)
     ap.add_argument('out',type=Path)
     ap.add_argument('--rose',default='rose-final')
-    ap.add_argument('--clock',default='steam-final')
+    ap.add_argument('--clock',default='stackStudy/clock-crest')
     ap.add_argument('--original',default='case0')
     ap.add_argument('--preview',action='store_true',help='Local UI check while a play session is still running')
     args=ap.parse_args()
@@ -110,6 +110,8 @@ def main():
         index[key]=dict(summary=summary)
         if key!='original' and summary:
             index[key]['materials']=stock(load(job/'scene.json'))
+        if key=='clock':
+            index[key]['groups']=clockhouse.adjustments(original,clock)
         if key=='original':
             groups=[dict(label='木斜墙',ids=[i for i in clockhouse.SLOPES if i!=171]),
                     dict(label='茅草短门框',ids=clockhouse.FRAMES),dict(label='短木门',ids=[541,256])]

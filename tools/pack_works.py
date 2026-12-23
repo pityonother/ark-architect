@@ -34,10 +34,33 @@ def package(source,records,output,key):
         extras={'花廊视角':'rose-camera','中殿':'inside-camera','正门':'entry-camera','工程全景':'panorama',
                 '地基接缝':'join-view','DevKit花廊现场':'rosepie-2-00000','DevKit正面':'rosepie-6-00000'}
         with zipfile.ZipFile(io.BytesIO(parts['RoseWalk.zip'])) as z:
-            for f in ('01-base.json','02-part.json','alignment.json'):
+            for f in ('01-base.json','02-part.json','alignment.json','读取说明.txt'):
                 assert z.read(f)==parts[f]
+            # fflate records the local clock in each export. Keep the delivered
+            # archive (and its checksums) when only ZIP timestamps differ.
+            previous=target/'RoseWalk.zip'
+            if previous.is_file():
+                with zipfile.ZipFile(previous) as prior:
+                    if (prior.namelist()==z.namelist() and
+                        all(prior.read(f)==z.read(f) for f in z.namelist())):
+                        parts['RoseWalk.zip']=previous.read_bytes()
     else:
-        extras={'DevKit屋面':'clockhouse3-00000','DevKit后侧':'clockhouse1-00000'}
+        extras={'原件工坊预览':'original-aligned-preview','施工版工坊预览':'clock-aligned-preview',
+                'DevKit正面':'stackStudy/clock-crest-3-00000',
+                'DevKit烟囱承台':'stackStudy/clock-crest-7-00000',
+                'DevKit后侧':'stackStudy/clock-crest-8-00000',
+                'DevKit屋面':'stackStudy/clock-crest-9-00000'}
+        if index['groups']:
+            original=json.loads(parts['original.json'])['entries']
+            built=json.loads(parts['clock.json'])['entries']
+            keys=('skin','skinId','skinVariant','skinData','colors')
+            assert all(all(a[k]==b[k] for k in keys) for a,b in zip(original,built))
+            changed=[i for i,b in enumerate(built) if i>=len(original) or original[i]!=b]
+            groups={i:g['label'] for g in index['groups'] for i in g['ids']}
+            assert changed==sorted(groups)
+            deltas=[dict(index=i,group=groups[i],before=original[i] if i<len(original) else None,
+                         after=built[i]) for i in changed]
+            parts['构件调整明细.json']=json.dumps(deltas,ensure_ascii=False,indent=2).encode('utf-8')
     for label,k in extras.items():
         parts['照片/'+label+'.png']=(records/(k+'.png')).read_bytes()
     for s,stem in zip(proof['stages'],['01-base','02-part'] if is_rose else ['clock'],strict=True):

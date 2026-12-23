@@ -2,6 +2,24 @@
 import {parseTemplate,stringifyTemplate} from '../exchange/exchange.js'
 import {stageFiles,stageZip} from '../terrain/assembly.js'
 
+// Only observations of built actors can be counted as skin matches. A partial
+// test can omit whole stages, or include extra skins on otherwise plain rows.
+export function skinTally(plan,report){
+ const wanted=new Set()
+ for(const {ids,template} of plan.parts)template.entries.forEach((e,i)=>{
+  if(e.skin && e.skin!=='None')wanted.add(ids[i])
+ })
+ const missing=new Set(report.issues.map(q=>q.index))
+ for(const {ids} of plan.parts.slice(report.stages.length))for(const id of ids)missing.add(id)
+ const changed=new Set(report.skinDifferences)
+ let matched=0,unbuilt=0
+ for(const id of wanted){
+  if(missing.has(id))unbuilt++
+  else if(!changed.has(id))matched++
+ }
+ return {matched,unbuilt,wanted:wanted.size}
+}
+
 export async function fingerprint(parts){
  const canonical=JSON.stringify(parts,(_,v)=>v!==null&&typeof v==='object'&&!Array.isArray(v)?
   Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)

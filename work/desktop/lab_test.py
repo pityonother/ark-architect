@@ -75,6 +75,8 @@ def test_lab(page,folder):
     for n,expected in enumerate([10,2,2]):
         open_lab()
         assert p.locator('#labLedge').is_checked()
+        assert '538 / 570' in p.locator('#labProof').inner_text()
+        assert '32 件' in p.locator('#labProof').inner_text()
         hit(f'#labIssues [data-locate="{n}"]')
         assert f'已选 {expected}' in p.locator('#count').inner_text()
     open_lab('works')
@@ -85,6 +87,10 @@ def test_lab(page,folder):
     assert '628 / 628' in p.locator('#labProof').inner_text()
     assert '583 / 583' in p.locator('#labProof').inner_text()
     assert download()==(base/'clock.json').read_bytes()
+    assert p.locator('#labIssues .labLocate').count()==5
+    hit('#labIssues [data-locate="4"]')
+    assert '已选 4' in p.locator('#count').inner_text()
+    open_lab()
     for key in ['rose','clock']:
         for row in parts('index.json')[key]['summary']['stages']:
             filename=('clock' if key=='clock' else '01-base' if row['name'].startswith('01') else '02-part')+'.template'

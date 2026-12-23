@@ -95,9 +95,15 @@ def summarize(scene):
         for i in c.get('missing',[]):
             f = by_id.get(i,dict(index=i,reason='未找到位置、旋转与类型均相符的实体'))
             root['issues'].append(dict(f,stage=order))
-    root['verified'] = (root['state']=='complete' and not root['diagnostic'] and root['defaultCollision']
+    retained = 0
+    all_retained = True
+    for s in root['stages']:
+        retained += s['count']
+        if s['built'] != s['count'] or s['remainingAfterComplete'] != retained:
+            all_retained = False
+    root['verified'] = bool(root['state']=='complete' and not root['diagnostic'] and root['defaultCollision']
                         and len(root['stages'])==root['stageCount'] and root['built']==root['total']
-                        and not root['unexpected'] and all(s['autoObserved'] or
+                        and all_retained and retained and not root['unexpected'] and all(s['autoObserved'] or
                         (s['fireCount'] and s['count']<=5) for s in root['stages']))
     return root
 

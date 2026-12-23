@@ -2,7 +2,17 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {makeEntry,newTemplate} from '../exchange/exchange.js'
 import {readStages} from '../terrain/assembly.js'
-import {prepareJob} from './plan.js'
+import {prepareJob,skinTally} from './plan.js'
+
+test('only actually built, requested skins can match across stages',()=>{
+ const skin={skin:'/Game/Example/Skin.Skin_C'}
+ const part=(ids,entries)=>({ids,template:{entries}})
+ const plan={parts:[part([5,3],[skin,{skin:'None'}]),part([724,9],[skin,skin])]}
+ const findings={issues:[{index:724}],skinDifferences:[3,9],stages:[{},{}]}
+ assert.deepEqual(skinTally(plan,findings),{matched:1,unbuilt:1,wanted:3})
+ const stopped={issues:[],skinDifferences:[],stages:[{}]}
+ assert.deepEqual(skinTally(plan,stopped),{matched:1,unbuilt:2,wanted:3})
+})
 
 const make=x=>makeEntry('/Game/PrimalEarth/Structures/Stone/Floor_Stone.Floor_Stone_C',{x})
 function documentOf(t,layers=[],locked=[]){
