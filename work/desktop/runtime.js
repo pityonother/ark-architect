@@ -60,11 +60,29 @@ async function binary(key){
  })())
  return reading.get(key)
 }
+// These indexes live as long as their corresponding panels. Inflate them off
+// the UI thread on first use. Mesh and image buffers stay in the bounded LRU.
+const indexes=new Set(['core','wk-index','wk-levels','detail-fleet','skin-catalog'])
+const parsed=new Map(),parsing=new Map()
+async function prime(key){
+ if(!indexes.has(key))return binary(key)
+ if(parsed.has(key))return
+ if(!parsing.has(key))parsing.set(key,(async()=>{
+  try{
+   const bytes=await binary(key)
+   if(parsed.has(key))return
+   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+   const value=await new Response(stream).json()
+   if(!parsed.has(key))parsed.set(key,value)
+  }finally{parsing.delete(key)}
+ })())
+ return parsing.get(key)
+}
 async function warm(keys){
  const todo=Array.from(new Set(keys.filter(Boolean)))
  let i=0
  await Promise.all(Array.from({length:Math.min(todo.length,8)},async()=>{
-  while(i<todo.length)await binary(todo[i++])
+  while(i<todo.length)await prime(todo[i++])
  }))
 }
 // Selection, drag, undo and snapping require an immediate answer. Interactive
@@ -84,7 +102,12 @@ function read(key){
  return cache(key,out)
 }
 function decode(key){return gunzipSync(read(key))}
-function json(key){return JSON.parse(strFromU8(decode(key)))}
+function json(key){
+ if(parsed.has(key))return parsed.get(key)
+ const value=JSON.parse(strFromU8(decode(key)))
+ if(indexes.has(key))parsed.set(key,value)
+ return value
+}
 function onDemand(o,prop,key){
  Object.defineProperty(o,prop,{configurable:true,enumerable:true,get(){
   const result=json(key)
@@ -103,7 +126,7 @@ async function terrain(area){
 async function prepare(t,survey,includeSkins=true){
  const entries=t?.entries||[]
  const looks=includeSkins&&entries.some(e=>e.skin&&e.skin!=='None')
- if(looks&&!library)await binary('skin-catalog')
+ if(looks&&!library)await prime('skin-catalog')
  const set=looks?skinLibrary():null,keys=new Set()
  for(const e of entries){
   const active=set?.resolve(e)
@@ -137,7 +160,7 @@ addEventListener('unhandledrejection',e=>failure(e.reason))
 async function start(){
  const preload=document.createElement('link')
  preload.rel='preload';preload.as='script';preload.href='editor.js';document.head.append(preload)
- ;[boot]=await Promise.all([native?send('boot'):{},binary('core')])
+ ;[boot]=await Promise.all([native?send('boot'):{},prime('core')])
  core=json('core')
  core.examples=new Array(core.exampleCounts.length)
  for(const i of core.exampleCounts.keys())onDemand(core.examples,i,'sample-'+i)

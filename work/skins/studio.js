@@ -110,7 +110,7 @@ export class Studio{
   dlg.showModal()
   try{
    if(globalThis.arkAssets&&!this.assets.index){
-    await globalThis.arkAssets.binary('skin-catalog')
+    await globalThis.arkAssets.warm(['skin-catalog'])
     if(!dlg.open)return
    }
    this.setup()

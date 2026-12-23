@@ -40,8 +40,9 @@ function preview(id){
 }
 export function createGallery({esc,decode,presets,quick,hasSite,open,append,highlights,editions,makeEdition,cosmetics=false,prepare=null}){
  if(!globalThis.arkAssets&&!byId('wk-index'))return null
- const {categories,labels,items,totals,date}=JSON.parse(strFromU8(decode('wk-index')))
- const levels=globalThis.arkAssets||byId('wk-levels')?JSON.parse(strFromU8(decode('wk-levels'))):{}
+ const readIndex=key=>globalThis.arkAssets?.json(key)??JSON.parse(strFromU8(decode(key)))
+ const {categories,labels,items,totals,date}=readIndex('wk-index')
+ const levels=globalThis.arkAssets||byId('wk-levels')?readIndex('wk-levels'):{}
  const dialog=byId('wk'),index=new Map(items.map(w=>[w.id,w]))
  const refMap=new Map(),searchable=new Map()
  for(const w of items){
