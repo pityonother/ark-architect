@@ -102,10 +102,11 @@ def shrink(worker,v,tri,g,n,uv,limit):
 
 def pack(cache,worker,p,limit):
     k=cache.path('shape',p)
+    revision=4 if worker.keep_outline else 3
     out=k.with_suffix('.gz')
     if k.is_file() and out.is_file():
         item=read(k)
-        if item.get("generator")==3 and item.get('budget',0)>=limit:return item
+        if item.get("generator")==revision and item.get('budget',0)>=limit:return item
     if not hasattr(cache,'padded'):cache.padded={}
     v,tri,gi,n,uv,mats=model(cache,p)
     raw=len(tri)
@@ -118,7 +119,7 @@ def pack(cache,worker,p,limit):
     idx=idx.astype('<u2' if len(v)<65536 else '<u4')
     blob=pos.tobytes()+coords.tobytes()+idx.tobytes()+directions.tobytes()
     key=k.stem
-    meta=dict(key=key,vertices=len(v),indices=len(idx),bounds=[round(float(x),5)for x in (*lo,*hi)],groups=groups,mats=mats,source=raw,budget=limit,generator=3)
+    meta=dict(key=key,vertices=len(v),indices=len(idx),bounds=[round(float(x),5)for x in (*lo,*hi)],groups=groups,mats=mats,source=raw,budget=limit,generator=revision)
     if p in cache.padded:meta["boundsMargin"]=cache.padded[p]
     k.parent.mkdir(exist_ok=True)
     tmp=k.with_suffix('.part')
@@ -130,14 +131,14 @@ def main(mode):
     s=Cache()
     deco=set(read(CACHE/'decor-inputs.json')['mesh'])
     items=read(CACHE/(mode+'-inputs.json'))['mesh']
-    good={};bad={};worker=mc.Worker()
+    good={};bad={};worker=mc.Worker(keep_outline=True)
     try:
         for j,p in enumerate(items):
             try:good[p]=pack(s,worker,p,9500 if p in deco else 3400)
             except (ValueError,OSError,RuntimeError,IndexError,AssertionError,struct.error,TypeError) as e:
                 bad[p]=str(e)[:110]
                 if worker.proc.poll()!=None:
-                    worker=mc.Worker()
+                    worker=mc.Worker(keep_outline=True)
             if j%150==0:print(j,len(good),len(bad),flush=True)
     finally:worker.stop()
     put(CACHE/(mode+'-shapes.json'),good);put(CACHE/(mode+'-shapes-missing.json'),bad)

@@ -1,7 +1,9 @@
 // Stream geometry through meshoptimizer's WASM module. No network or temporary mesh files.
 import { MeshoptSimplifier as S } from 'meshoptimizer';
+import { keepOutline } from './outline.mjs';
 import { readSync, writeSync } from 'node:fs';
 await S.ready;
+const keepSourceOutline=process.argv.includes('--keep-outline');
 function read(size) {
  const buf = Buffer.allocUnsafeSlow(size);
  for (let n = 0; n < size;) {
@@ -77,6 +79,9 @@ for (;;) {
    if (tmp.length>=Math.min(120,want*.15)&&tmp.length<out.length&&lostExtent(tmp)<5) {
      out=tmp;error+=err;relaxed=true;
    }
+ }
+ if (keepSourceOutline && out.length && lostExtent(out)>1e-5) {
+   out=keepOutline(v,ix,out,S.generatePositionRemap(v,3));
  }
  header.writeUInt32LE(out.length,0);
  header.writeFloatLE(error,4);

@@ -492,9 +492,10 @@ def preview_model(kit, mesh, *, paired_bounds=False):
 
 
 class Worker:
-    def __init__(self):
+    def __init__(self, *, keep_outline=False):
+        self.keep_outline = keep_outline
         self.proc = subprocess.Popen(
-            ["node", str(HERE / "reduce.mjs")],
+            ["node", str(HERE / "reduce.mjs")] + (["--keep-outline"] if keep_outline else []),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
