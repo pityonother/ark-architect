@@ -55,3 +55,20 @@ ctest --test-dir VS -C Release --output-on-failure
 ```
 
 实测数据库、调试文件和程序在本机交付。仓库只保留独立源码、测试和文档。该模型没有把开发商的二进制或调试符号放入交付包。
+
+## 完工候选顺序搜索
+
+在完工选肤实验包的 `C++回放` 目录使用单独的 `finish.sqlite`。只读打开，支持以下命令。
+
+```powershell
+.\HammerLab.exe finish.sqlite --finish palace
+.\HammerLab.exe finish.sqlite --finish mini --tsv new-mini.tsv
+.\HammerLab.exe finish.sqlite --finish prefix-rose
+.\HammerLab.exe finish.sqlite --finish gap-0369
+```
+
+每条记录独立保存提交的皮肤身份及四组参数、目标值、施工后实测值、完工后实测值。适用条件取自落地后的建筑类。先按 `observed_menu` 核对两个时间点，任何一锤有差异都会停止，核对通过后才创建新 TSV。已存在的报告不会被覆盖。
+
+- `palace` 为整宫两锤，`mini` 为 18 件小样，`cancel` 为确认前取消后重开的 17 件对照。`prefix-06`、`prefix-11` 和 `prefix-rose` 用实际可点的候选检查延迟选定。`gap-0369` 刻意安排多次交错，预期无精确解。
+- `T` 是唯一的 Template Skins 项。其他候选只用于假设菜单齐全的条件搜索。`tested` 统计无重复的非空有序队列，`exact` 要求所有身份和参数都符合目标，原无皮肤件也不能改变。`shortest_length` 和 `shortest_count` 分别统计最短队列的长度和数量，示例最多显示五条。
+- `bind_at`、`built`、`slot` 和 `id` 均从 0 开始。-1 表示没有命中。`stage` 从 1 开始。TSV 取第一条最短精确解，若无解则取实际选择。回放不会生成菜单、验证授权、运行碰撞或修改游戏。详见[完工换系列实验](../../docs/hammer-finish.md)。

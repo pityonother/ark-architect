@@ -28,6 +28,8 @@
 !/work/**/package-lock.json
 !/work/**/index.html
 !/work/devkit/rose-map/*.html
+!/work/devkit/rose-map/mini-guide.txt
+!/work/devkit/rose-map/duo-guide.txt
 !/work/hammer_lab/*.cpp
 !/work/hammer_lab/*.hpp
 !/work/hammer_lab/*.cmd

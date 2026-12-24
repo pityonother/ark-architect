@@ -30,6 +30,22 @@ int main() {
     require(fixed[2].after.skin == b, "explicit first valid choice has priority");
     auto blocked = hammerPass(entries, {}, {b,a}, [&](const Entry&, const Skin& s){return s==a;});
     require(blocked[2].slot == 1 && blocked[1].after.skin == a, "eligibility applies");
+    // Controls from actual Frontier / Steampunk clicks. A blank class
+    // retains VRT, including 0. The first successful bind crosses a 10-piece
+    // tick, and a later blank cannot clear the already-bound template slot.
+    std::vector<Entry> prefix;
+    for (int i=0; i<14; ++i) {
+        Appearance wire{i==11 ? a : i==13 ? b : Skin{}, i%2 ? "VRT^0" : "VRT^1"};
+        prefix.push_back({1,500+i,i,i<6 ? 1 : 2,false,true,"floor",wire});
+    }
+    auto late=hammerPass(prefix,{}, {Slot{},b},allow);
+    auto early=hammerPass(prefix,{}, {b,Slot{}},allow);
+    for (int i=0;i<14;++i) {
+        require(late[i].after.skin==(i<11 ? b : a), "empty prefix and one binding");
+        require(late[i].after.data==prefix[i].requested.data, "wire data is retained");
+        require(late[i].resolved==(i==11), "resolve only once per hammer");
+        require(early[i].after.skin==b && !early[i].resolved, "first eligible slot wins");
+    }
     auto ignored = hammerPass(entries, {}, {}, allow);
     require(!ignored[1].after.skin.present(), "no candidate");
     for (auto& e : entries) e.press = 1;

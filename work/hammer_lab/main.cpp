@@ -71,6 +71,8 @@ public:
     }
 };
 
+#include "finish_search.hpp"
+
 struct Observation { Appearance before, after; };
 struct Input {
     std::map<int,vector<Entry>> stages;
@@ -180,10 +182,17 @@ static int mainUtf8(const vector<string>& args) {
     if(args.size()<2 || args.at(1)=="--help") {
         std::cout<<"HammerLab placements.sqlite --run source [--trace 366] [--all] [--csv new.csv]\n"
                    "  [--path recorded|build|menu] [--policy stock|build-copy|per-entry|both]\n"
-                   "  [--choices 48117,48115,48121]  (explicit candidates, hypothetical)\n";
+                   "  [--choices 48117,48115,48121]  (explicit candidates, hypothetical)\n"
+                   "HammerLab finish.sqlite --finish RUN [--tsv new.tsv]  (verify then search)\n";
         return args.size()<2 ? 2 : 0;
     }
     try {
+        if(args.size()>=3 && args[2]=="--finish") {
+            if(args.size()!=4 && !(args.size()==6 && args[4]=="--tsv"))
+                throw Error("use --finish RUN [--tsv new.tsv]");
+            Db db(args[1]);
+            return finish_lab::run(db,args[3],args.size()==6?args[5]:"");
+        }
         string key="source", path="recorded", version="stock", file, priority;
         int trace=-1;
         bool all=false;

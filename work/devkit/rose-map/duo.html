@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>绯蔷宫 · 两锤完工核对 | ARK Architect</title>
+<link rel="icon" href="data:,">
+<style>@@STYLE@@</style>
+</head>
+<body>
+<header><div class="bounds nav">
+  <a href="#top" class="brand"><svg viewBox="0 0 40 44" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M20 3 7 11v15l13 8 13-8V11zM7 11l13 7 13-7M20 18v16M2 27l18 13 18-13M13 14v-4l7-4 7 4v4M13 29v-8l7-4 7 4v8"/><path d="M11 14v-4m18 4v-4"/></g></svg>ARK ARCHITECT</a>
+  <nav><a href="#sample">小样核对</a><a href="#build">两锤施工</a><a href="#lab">选肤推演</a><a href="#parts">逐件实录</a></nav>
+  <span class="ver">ASA &nbsp; / &nbsp; DEVKIT 5.8.3</span>
+</div></header>
+<main class="bounds" id="top">
+<section class="intro">
+ <div class="title"><span class="cap">ROSE PALACE &nbsp; / &nbsp; 完工选肤实验</span>
+ <h1>绯蔷宫<span>两锤完工核对</span></h1></div>
+ <p class="lead">三次实测都建齐了 2,148 件。<br>完整选肤需要菜单单独列出三个系列。</p>
+</section>
+<section class="hero">
+  <div class="camera">
+    <div id="frame">
+      <img id="after" alt="两锤实测，只选模板皮肤" src="对照照片/pair-01.png">
+      <img id="before" alt="五锤完整外观对照" src="对照照片/five-01.png">
+      <span class="stamp one">五锤 · 完整对照</span><span class="stamp two">两锤 · 本次实测</span>
+      <div class="cut"><span>‹ &nbsp; ›</span></div>
+      <input id="split" type="range" min="0" max="100" value="47" aria-label="对照图分界，向右增加五锤画面">
+    </div>
+    <div id="cameraNav" aria-label="切换机位"></div>
+    <p class="caption" id="caption">移动分界线查看同一机位的两次 DevKit 实拍。左侧是已验证的五锤版本。</p>
+  </div>
+  <aside class="result">
+    <p class="cap gold">本机实测 &nbsp; / &nbsp; 三次同序</p>
+    <h2>结构已建齐，<br>选肤还差三项。</h2>
+    <div class="stat"><span>实测外观吻合</span><b>384 <i>/ 1,947</i></b></div>
+    <div class="meter"><span></span></div>
+    <p>只选「模板皮肤」，恢复 380 件花园构件与 4 根半柱。201 件原本无皮肤的构件全部保持原样。</p>
+    <div class="break"></div>
+    <div class="stat"><span>选项齐全时推演</span><b>1,947 <i>/ 1,947</i></b></div>
+    <p>需能单选外墙、基础、家具灯具。当前编辑器没有这些选项，正式游戏内仍待验证。</p>
+    <a class="action" href="#sample">先测 18 件小样 <span>↓</span></a>
+  </aside>
+</section>
+<section class="block" id="sample">
+  <div class="sectionHead"><div><span class="cap">01  /  独立小样</span><h2>先确认你的完工菜单</h2></div>
+  <a class="outline" download href="模板锤/00-MenuTest18.template">下载 18 件小样 ↓</a></div>
+  <div class="cols">
+   <div class="guide">
+    <p>在空地单独建造。使用已安装且服务器允许的 Deluxe Dreamhouse。全程开自动建造、开染色，<strong>关闭施工套皮肤</strong>。请用本包原文件，保留空白皮肤条目中的变体。</p>
+    <ol class="flow">
+     <li><b>只按模板等级建 17 件</b><p>选择 Template Tier Only。只带 6 个石地基、6 面石墙、3 块石天花板、2 个小装饰箱。先别带木地基。</p></li>
+     <li><b>再补 1 个石地基</b><p>在同一锤切到 Template Tier First，再按自动建造。最后一格预览为木制，实际应消耗石地基。</p></li>
+     <li><b>完工点 Apply Skins，按顺序选择</b><p>模板皮肤 → 外墙 → 基础 → 家具灯具。花园由模板在第 18 件自行读入。若独立项不全，请取消并停止大工程测试。确认前可重选，确认后无法重开。</p></li>
+    </ol>
+    <details><summary>查看三个独立系列的英文名称</summary>
+     <dl class="names"><dt>外墙 · 48117</dt><dd>Deluxe Set - Exterior &amp; Ornamental Walls</dd>
+     <dt>基础 · 48115</dt><dd>Deluxe Set - Elegant &amp; Classy Structures</dd>
+     <dt>家具灯具 · 48121</dt><dd>Crafting, Utilities &amp; Interior Decor Set</dd></dl>
+     <p>以上为本机模组物品的默认英文名。游戏汉化或版本可能改变显示名。模板皮肤为 Template Skins。</p>
+    </details>
+   </div>
+   <div class="verify"><h3>用游戏回存文件核对 18 件</h3>
+    <p>完工后，把这栋小样重新保存。即使勾选「包含家具」，仍要数够 18 件。实测首次只收进 16 件，需补选两个吊灯装饰箱。</p>
+    <div class="drop" id="drop">
+     <svg viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M10 25V5h18l10 10v10M28 5v10h10M5 28v14h38V28M24 35V19m-7 7 7-7 7 7"/></svg>
+     <button id="select" class="primary">选择回存文件</button><small>或拖入 .template / .json · 只在本机读取</small>
+     <input type="file" accept=".template,.json" id="file" hidden>
+    </div>
+    <div class="footline"><button id="example" class="link">查看本次仅选模板皮肤的回存结果</button><button class="link" hidden id="clear">清除</button></div>
+    <div id="sampleResult" role="status" aria-live="polite"></div>
+    <small>按相对位置对齐，核对建筑、朝向、染色、皮肤和参数。回存文件不含实际可见网格。请选择游戏回存的小样，排除施工输入模板和整宫文件。</small>
+   </div>
+  </div>
+</section>
+<section class="block" id="build">
+ <div class="sectionHead"><div><span class="cap">02  /  施工清单</span><h2>两锤，四次供料</h2></div>
+ <a class="outline" href="施工说明.txt">完整备料单 ↗</a></div>
+ <div class="notice"><b>仅在小样 18 件全部通过后再试。</b> 不开无限材料，不从周围容器自动补入替代件。每锤中途等自动建造停下，切换指定档位后补料续建。不要提前确认完工。</div>
+ <div class="cols twins">
+  <article>
+   <div class="row"><h3>第一锤 · 主楼和花园</h3><b>1,898 件</b></div>
+   <p><strong>1,518 件</strong>　Template Tier Only。先建主楼和外墙。当前批停在 1,517 时，离开脚下最后一格再续建。</p>
+   <p><strong>380 件</strong>　Template Tier First。只补石地基 54、石柱 42、小装饰箱 284。面朝从花廊走向主楼的方向，略微低头，等画面稳定再施工。</p>
+   <p class="order">完工　模板皮肤 → 外墙 → 基础</p>
+   <details><summary>为何预览里有 96 件木制构件？</summary><p>它们是用来区分两批材料的 54 块地基和 42 根柱。第二批只备石制，原版锤自动替代。三次现场读取都与原稿的石制建筑类一致。若带木地基或木柱，可能真的建成木制。</p></details>
+   <a class="link" href="模板锤/01-Palace.template" download>下载 01-Palace.template ↓</a>
+  </article>
+  <article>
+   <div class="row"><h3>第二锤 · 屋顶和内饰</h3><b>250 件</b></div>
+   <p><strong>201 件</strong>　先等第一锤释放。用 #603 温室墙吸附 #378 石墙的顶部，核对屋顶方向。保持 Template Tier Only，先建金属和温室构件。</p>
+   <p><strong>49 件</strong>　保持同一材料档位，补 4 根半柱和 45 件家具灯具。三盏高位吊灯排在最后。不要再给屋顶选其他皮肤。</p>
+   <p class="order">完工　模板皮肤 → 家具灯具</p>
+   <details><summary>如何核对落点？</summary><p>以第一锤原点为基准，第二锤偏移为 X +3,900、Y 0、Z +1,800 厘米，两锤同向。锚点在远离花廊一侧的中央立面。屋顶需居中，两侧斜面应对称。</p></details>
+   <details><summary>为什么要先盖屋顶，再补半柱？</summary><p>提前放 4 根半柱时，24 个视角均未通过。补齐屋顶后，原版给出真实的吸附对象。#1517 接 #1068，#1519 接 #1064，#1632 接 #1438，#1634 接 #1442。保留原来的 180° 朝向。</p><a href="实测记录/檐部支撑对照.json" class="link">查看角塔对照与整宫记录 ↗</a></details>
+   <a class="link" href="模板锤/02-Roof.template" download>下载 02-Roof.template ↓</a>
+  </article>
+ </div>
+ <details class="return" id="return">
+   <summary>已经建完整宫？核对多份游戏回存</summary>
+   <p>在完工选肤结束后用原版锤分区保存，每份最多 2,000 件，全部勾选包含家具。可重复选到相同构件。每份尽量带上朝向明确的地基、石墙和不对称构件，避开周围其他建筑。一次选齐文件，核对页会尝试根据建筑位置和朝向自动对齐。</p>
+   <p><strong>自动选取可能漏掉装饰箱。</strong> 本机从中央地基开始，勾选包含家具后收进 1,855 件，剩下 293 个装饰箱需要另外选取。第二份回存加入了地基 #0、石墙 #378 和温室墙 #603 用于定位。未收录的建筑可能还在现场。</p>
+   <div class="footline">
+     <button class="primary" id="importGroups">选择整宫回存文件</button>
+     <input id="groupFiles" type="file" accept=".json,.template" multiple hidden>
+     <button class="link" id="groupExample">用本次两份实测回存演示</button>
+     <button class="link" id="groupClear" hidden>清除结果</button>
+   </div>
+   <div role="status" aria-live="polite" id="groupResult"></div>
+   <small>文件只在本地读取。位置容差 1 毫米，角度容差 0.1°。核对文件中保留的建筑、姿态、染色、系列与变体。文件无法证明来源、建造顺序或现场模型，请使用这次施工完成后重新保存的数据。</small>
+ </details>
+</section>
+<section class="block" id="lab">
+ <div class="sectionHead"><div><span class="cap">03  /  条件回放</span><h2>换个次序，哪一件会选错？</h2></div>
+ <span class="sub">按实建顺序与 8,592 次蓝图判断推演</span></div>
+ <p>按点击顺序添加候选，再点已选项可移除。原版对每件使用第一个适用项。「模板皮肤」遇到第一件有系列的构件才确定身份，后续批次沿用它。</p>
+ <div id="presets"><button data-preset="recommended">实验选序</button><button data-preset="actual">本机实测选序</button><button data-preset="reverse">把基础排在外墙前</button><button data-preset="roof">给屋顶加选花园</button></div>
+ <div id="menus" class="cols twins"></div>
+ <div class="total"><span>条件推演</span><strong id="score" aria-live="polite"></strong><span id="impact"></span><a href="#parts">查看逐件结果 ↓</a></div>
+</section>
+<section class="block" id="parts">
+ <div class="sectionHead"><div><span class="cap">04  /  逐件核对</span><h2>从文件到落地</h2></div>
+ <a class="outline" href="实测记录/构件实录.csv" download>导出实测及默认推演 CSV ↓</a></div>
+ <div id="filterBar"><input id="search" type="search" placeholder="原稿编号或建筑名" aria-label="按原稿编号或建筑名查找">
+ <select id="filter" aria-label="结果筛选"><option value="all">全部构件</option><option value="wrong">当前推演未命中</option><option value="miss">实测未还原</option><option value="seams">墙缝装饰箱</option><option value="late">半柱与高位吊灯</option><option value="anchor">两锤吸附点</option><option value="bare">无皮肤件</option></select>
+ <span id="pageInfo"></span><button id="prev" aria-label="上一页">‹</button><button id="next" aria-label="下一页">›</button></div>
+ <div class="scroll"><table><thead><tr><th>原稿 ID</th><th>锤内次序</th><th>建筑</th><th>文件系列</th><th>目标外观</th><th>两锤实测</th><th>当前推演</th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="note">点击行里的构件编号查看三种下标、坐标、旋转和实际网格。锤内次序从 1 开始，文件和上传下标从 0 开始。「保留参数」表示文件里有变体，皮肤系列留待完工菜单选择。</div>
+</section>
+<footer>ARK Architect　/　绯蔷宫 · 本地研究版 <a href="算法与实测/hammer-finish.md">选肤机制</a><a href="实测记录/实测汇总.json">实测摘要</a><a href="C++回放/核对结果.txt">C++ 回放</a><a href="先做18件小样.txt">小样说明</a></footer>
+</main>
+<dialog id="detail"><button id="close" class="outline">关闭</button><div id="text"></div></dialog>
+<script type="application/octet-stream" id="payload">@@DATA@@</script>
+<script>@@SCRIPT@@</script>
+</body></html>
