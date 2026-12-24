@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>长情群分享 · 16 份补肤对照</title>
+<style>
+:root{color-scheme:dark;--rule:#314451;--accent:#82e1c9}*{box-sizing:border-box}body{margin:auto;max-width:1550px;padding:24px 3.6%;background:#0d1720;color:#edf2f4;font:15px/1.65 "Microsoft YaHei UI",sans-serif}header,nav,section,.links{display:flex;gap:12px;flex-wrap:wrap;align-items:center}header,section{justify-content:space-between}header{margin-bottom:18px}
+h1,h2,p{margin:0}h1{font-size:28px}h2{font-size:20px}small,p,summary{color:#acc2cf}small{letter-spacing:.05em}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+nav{background:#142631;padding:9px 13px;border-radius:10px;margin-bottom:18px;position:sticky;top:0;z-index:3}button,select{background:#223948;color:white;border:1px solid #416075;padding:7px 12px;font:inherit;border-radius:7px;cursor:pointer}button:hover{color:var(--accent)}select{max-width:100%}
+article{border-radius:13px;overflow:hidden;border:1px solid var(--rule);margin-bottom:20px;background:#152430;scroll-margin-top:85px}
+section,.data{padding:16px 20px}section b{color:var(--accent);font-weight:500;font-size:15px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#0b151d}figure{position:relative;margin:0}figure img{display:block;width:100%}
+figcaption{position:absolute;top:12px;left:14px;background:#0c1823db;border-radius:5px;padding:3px 9px;font-size:13px;color:#d8e4ed}figure+figure figcaption{color:var(--accent)}
+.links{margin-top:10px}.links a{padding:5px 10px;background:#213746;border-radius:6px;font-size:14px}.links a:first-child{background:#83dec6;color:#102735}
+details{margin-top:10px;color:#bad2de}summary{cursor:pointer;font-size:14px}
+@media(max-width:770px){body{padding:13px}.pair{grid-template-columns:1fr}nav{position:static}article{scroll-margin-top:10px}h2{font-size:18px}}
+</style></head><body>
+<header><div><small>ARK ARCHITECT　/　长情群分享</small><h1>建筑皮肤对照</h1></div>
+<div><b>16 份模板　·　17,994 件</b><p>保留 10,787 件皮肤，跨模板对位补回 164 件，推定搭配 7,009 件。</p></div></header>
+<nav><select aria-label="跳转到模板" id="jump"><option value="">选择建筑</option></select><button onclick="window.scrollTo(0,0)">回到顶部</button><a href="逐件依据.json">逐件依据</a><a href="橙梁参考.template" download>另存现代风橙梁参考版</a></nav>
+<p>左右两图分别来自原始模板和工坊副本。推定搭配采用本机已有系列与变体，作者没有在原文件中保存这些完整记录。16 份主副本均保留原染色和结构。第三方皮肤的自动应用仍取决于游戏与服务器。</p><br>
+<main>@@CARDS@@</main>
+<script>
+const jump=document.querySelector('#jump')
+for(const item of document.querySelectorAll('article'))jump.add(new Option(item.querySelector('h2').innerText,item.id))
+jump.onchange=()=>{if(jump.value)document.getElementById(jump.value).scrollIntoView()}
+</script></body></html>

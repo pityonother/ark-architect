@@ -282,7 +282,20 @@ function refreshStatus(){
  txt('nav',activeBox()?'单击放置　R 旋转　Q / E 偏移　Esc 退出':tool==='pick'?'左拖环绕　右拖平移　滚轮缩放　Shift 多选 / 框选':'Q / E 切换吸附　R 旋转　Esc 退出')
  updateButtons()
 }
-function filter(e,i){if(panel==='terrain'&&!terrain.visible(i??E().indexOf(e),e))return false;if(phase!==null&&analysis){const r=analysis.plan.rows[i??E().indexOf(e)];return !!r&&r.phase>=0&&r.phase<=phase}return (+$('slice').value===+$('slice').max||e.loc.z<=+$('slice').value)&&(!is('noRoof')||!/^Roof/.test(db[e.structure]?.tag||''))}
+function sectionMatch(e,kind){
+ if(!kind)return true
+ if(kind==='bare')return !e.skin||e.skin==='None'
+ const tag=db[e.structure]?.tag||''
+ const base=/^Floor_/i.test(tag),beam=tag==='Ceiling_Quarter'&&/\/Beam_/i.test(e.structure)
+ const deck=/^Ceiling_/i.test(tag)&&!beam
+ return kind==='base'?base:kind==='deck'?deck:kind==='beam'?beam:base||deck||beam
+}
+function clearSection(){
+ $('sectionKind').value=''
+ $('slice').value=$('slice').max
+ active('noRoof',false)
+}
+function filter(e,i){if(panel==='terrain'&&!terrain.visible(i??E().indexOf(e),e))return false;if(phase!==null&&analysis){const r=analysis.plan.rows[i??E().indexOf(e)];return !!r&&r.phase>=0&&r.phase<=phase}return sectionMatch(e,$('sectionKind').value)&&(+$('slice').value===+$('slice').max||e.loc.z<=+$('slice').value)&&(!is('noRoof')||!/^Roof/.test(db[e.structure]?.tag||''))}
 function showSelection(){
  view.highlight(phase===null?selected:new Set(analysis.plan.batches[phase-1]||[]),hovering)
  const def=db[E()[head()]?.structure]
@@ -310,7 +323,7 @@ function edit(cb){
  catch(err){restore(s);refresh();toast(err.message);console.error(err)}
 }
 function travel(a,b){if(!a.length)return;const old=ref,oldName=t.name;b.push(snapshot());restore(a.pop());const switchProject=old!==ref||oldName!==t.name
- if(switchProject){if(is('compare'))split(false);$('slice').value=$('slice').max;active('noRoof',false)}
+ if(switchProject){if(is('compare'))split(false);clearSection()}
  setTool('pick');refresh();if(switchProject)fit('iso')}
 on('undo',()=>travel(history,future));on('redo',()=>travel(future,history))
 // Only fresh templates are standardized. Restore projects, stages, user-edited
@@ -329,7 +342,7 @@ function load(template,i=-1,lock=[],remember=true,survey=null,autoTier=false){
  }
  $('info').scrollTop=0
  if(is('compare'))split(false)
- $('slice').value=$('slice').max;active('noRoof',false);setTool('pick');close();refresh();fit('iso')
+ clearSection();setTool('pick');close();refresh();fit('iso')
  if(changed)toast('已统一为'+changed.level+' · 替换 '+changed.plan.replaced+' 件'+(changed.plan.skipped?' · 未匹配 '+changed.plan.skipped+' 件':'')+' · 撤销可恢复原搭配')
  return changed
 }
@@ -342,6 +355,7 @@ function fit(mode='iso',sel){
  view.frameView(mode,sel,mode==='iso'&&!sel?dir:null,terrace?1.1:ref===5&&!sel?1.16:1.29);refreshStatus()
 }
 function setTool(v){
+ if(v==='build'&&$('sectionKind').value){clearSection();rebuild()}
  if(v!=='build')skinBrush=null
  if(v!=='pick'){resetStage();trace=false;wire=[];if(panel==='plan')panel='properties';if(panel==='terrain'){panel='properties';terrain.isolate=null;terrain.cut=false;terrain.step=null;terrain.draw();rebuild()}}
  tool=v;prevHit=-1;cycle=0;placement=null;hovering=-1;txt('hint','');view.preview([]);$('world').style.cursor=v==='pick'?'default':'crosshair'
@@ -351,16 +365,16 @@ function setTool(v){
 function choose(indexes,focus=false){
  if(panel==='terrain'){panel='properties';terrain.isolate=null;terrain.cut=false;terrain.step=null;terrain.draw();rebuild()}
  trace=false;wire=[];resetStage();$('info').scrollTop=0
- if(indexes.some(i=>E()[i]&&!filter(E()[i]))){$('slice').value=$('slice').max;active('noRoof',false);rebuild()}
+ if(indexes.some(i=>E()[i]&&!filter(E()[i]))){clearSection();rebuild()}
  selected=new Set(indexes.filter(i=>E()[i]));panel='properties';showSnaps=false;setTool('pick');renderPanel()
  if(focus&&selected.size)fit(view.mode,selected)
 }
 function setPanel(p){
  if(p!=='plan')resetStage()
- if(p==='plan'&&panel!=='plan'){selected.clear();showSnaps=false;trace=false;wire=[];setTool('pick');$('slice').value=$('slice').max;active('noRoof',false);rebuild();fit('iso')}
+ if(p==='plan'&&panel!=='plan'){selected.clear();showSnaps=false;trace=false;wire=[];setTool('pick');clearSection();rebuild();fit('iso')}
  const was=panel;panel=p
  if(was==='terrain'||p==='terrain'){
-  if(p==='terrain'){setTool('pick');$('slice').value=$('slice').max;active('noRoof',false)}
+  if(p==='terrain'){setTool('pick');clearSection()}
   else{terrain.cut=false;terrain.isolate=null;terrain.step=null}
   terrain.draw();rebuild()
  }
@@ -597,7 +611,7 @@ function bindInspect(i){
  $('info').querySelectorAll('[data-link]').forEach(el=>el.onclick=()=>{choose([+el.dataset.link]);trace=true;showSelection();renderPanel()})
 }
 function showPair(i,j){
- choose([i]);wire=[i,j];$('slice').value=$('slice').max;active('noRoof',false);rebuild()
+ choose([i]);wire=[i,j];clearSection();rebuild()
  renderPanel();fit('iso',new Set(wire))
  $('collisionBox')?.scrollIntoView({block:'center'})
 }
@@ -618,7 +632,7 @@ function seek(k,update=true){
  const p=analysis?.plan
  if(!p||panel!=='plan')return
  phase=k===null?null:clamp(k,0,p.batches.length)
- $('slice').value=$('slice').max;active('noRoof',false)
+ clearSection()
  if(phase===null||phase===p.batches.length)stopPlay()
  rebuild()
  if(update)planning()
@@ -919,8 +933,18 @@ function refilter(){
 on('noRoof',()=>{active('noRoof',!is('noRoof'));refilter()})
 on('wire',()=>{view.wire=!view.wire;active('wire',view.wire);rebuild()})
 on('focus',()=>{active('focus',document.body.classList.toggle('wide'));view.measure();fit(view.mode)})
+$('sectionKind').onchange=()=>{
+ const kind=$('sectionKind').value
+ if(tool!=='pick')setTool('pick')
+ $('slice').value=$('slice').max
+ refilter()
+ const rows=view.rows.filter(Boolean)
+ if(!rows.length)return toast(kind==='bare'?'当前范围内没有未挂皮肤的构件':'当前范围无此类构件')
+ const covered=rows.filter(r=>r.p.startsWith('@skin/')).length
+ toast('当前显示 '+rows.length+' 件 · 已匹配皮肤 '+covered+' 件 · 整栋导出不受影响')
+}
 $('slice').oninput=refilter
-on('sliceAll',()=>{if(phase!==null){resetStage();planning()}$('slice').value=$('slice').max;rebuild()})
+on('sliceAll',()=>{if(phase!==null){resetStage();planning()}clearSection();rebuild()})
 on('shot',()=>{view.motion?.stop(false);view.render();canvas.toBlob(b=>download(b,'.png','image/png'))})
 function download(s,suffix,type='application/json'){
  let a=document.createElement('a'),url=URL.createObjectURL(new Blob([s],{type}))

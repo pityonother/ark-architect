@@ -48,7 +48,7 @@
  </div>
  <div id="compareBox"><img id="compareImg"><a id="credit" rel="noopener" target="_blank"></a></div>
  <button id="siteBadge" hidden></button><div id="boxSelect"></div><div id="hint"></div><div id="toast"></div>
- <div id="level" class="float"><i data-ico="Layers"></i><label for="slice">剖切</label><input id="slice" type="range" min="0" max="100" value="100"><button id="sliceAll">全部</button></div>
+ <div id="level" class="float"><i data-ico="Layers"></i><select id="sectionKind" title="剖切范围 · 仅影响显示，不修改模板或整栋导出" aria-label="剖切范围"><option value="">整栋剖切</option><option value="slabs">地基与楼板</option><option value="base">只看地基</option><option value="deck">只看天花板</option><option value="beam">只看横梁</option><option value="bare">未挂皮肤</option></select><input id="slice" aria-label="剖切高度" type="range" min="0" max="100" value="100"><button id="sliceAll" title="恢复整栋，显示所有高度和屋顶">全部</button></div>
  <div class="float" id="snapping"><select id="snap" title="放置逻辑"><option value="ark">方舟吸附</option><option value="grid">网格</option><option value="free">自由</option></select><select id="step" title="网格和微调跨度"><option value="300">1 格</option><option selected value="150">½ 格</option><option value="75">¼ 格</option><option value="10">10 UU</option><option value="1">1 UU</option></select><label>高度 Z<input type="number" id="plane" step="150" value="0"></label></div>
 </section>
 <aside id="details">

@@ -23,7 +23,9 @@ const modes={pve:'PvE',pvp:'PvP'}
 const defaultView=()=>({q:'',kind:'',category:'',mode:'',status:'',scale:'',mods:'',sort:'hot',model:false,page:1,id:'',hash:'',top:0})
 const toBytes=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0))
 const getBytes=f=>globalThis.arkAssets?.decode('wk-original-'+f.hash)??gunzipSync(toBytes(byId('wk-original-'+f.hash).textContent))
-const restored=w=>w.collection==='restored'
+const completed=w=>w.collection==='completed'
+const recovered=w=>w.collection==='restored'
+const restored=w=>recovered(w)||completed(w)
 const local=w=>w.collection==='changqing'||restored(w)
 const rawName=(w,f)=>local(w)?(w.aliases[0].split('/').at(-1).replace(/[<>:"\\|?*\x00-\x1f]/g,'_')):'Wikily-'+w.id+'-'+String(f.order).padStart(2,'0')+'.json'
 const readStored=(storage,k)=>{
@@ -46,7 +48,8 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
  const {categories,labels,items,totals,date}=readIndex('wk-index')
  const localCount=items.filter(local).length
  const restoredCount=items.filter(restored).length
- const copies=new Map(items.filter(restored).map(w=>[w.from.original,w]))
+ const copies=new Map(items.filter(recovered).map(w=>[w.from.original,w]))
+ const full=new Map(items.filter(completed).map(w=>[w.from.original,w]))
  const levels=globalThis.arkAssets||byId('wk-levels')?readIndex('wk-levels'):{}
  const dialog=byId('wk'),index=new Map(items.map(w=>[w.id,w]))
  const refMap=new Map(),searchable=new Map()
@@ -58,7 +61,7 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
    if(local(w))tags.push('长情群分享',...w.aliases,...f.pack,...f.providers,
     f.boxes?'装饰箱':'',f.official?'官方 内置皮肤':'',f.external?'外部皮肤 模组':'',
     f.bse?'BSE 外观变换':'',f.matched<f.skins?'待补皮肤':'')
-   if(restored(w))tags.push('皮肤补全',w.from.base,w.from.donor)
+   if(restored(w))tags.push('皮肤补全',w.from.base,w.from.donor||'全套补肤')
   }
   searchable.set(w.id,norm(tags.join(' ')))
  }
@@ -123,7 +126,8 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
   const group=(k,label,icon,n)=>'<button data-kind="'+k+'" class="'+(state.kind===k?'on':'')+'">'+ico(icon)+'<span>'+label+'</span><small>'+fmt(n)+'</small></button>'
   byId('wkFolders').innerHTML=group('','全部作品',LibraryBig,items.length)+
    (localCount?group('changqing','长情群分享',FolderOpen,localCount-restoredCount):'')+
-   (restoredCount?group('restored','皮肤补全',CopyPlus,restoredCount):'')+
+   (full.size?group('completed','长情全套补肤',CopyPlus,full.size):'')+
+   (copies.size?group('restored',full.size?'仅对位补全':'皮肤补全',CopyPlus,copies.size):'')+
    group('star','我的收藏',Star,stars.size)+group('seen','最近打开',History,seen.size)+group('fresh','未打开',BookOpen,items.filter(w=>!seen.has(w.id)&&w.files.length).length)
   byId('wkLocal').innerHTML=(storageOK?'<span class="dot"></span> 本机记录':'仅本次有效')+'<br><span>'+fmt(totals.parts)+' 份模板<br>'+fmt(totals.multi)+' 个多文件作品</span>'
  }
@@ -132,8 +136,8 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
   const terms=norm(q).split(/\s+/).filter(Boolean)
   results=items.filter(w=>{
    const n=w.files.length
-   if((kind==='changqing'||kind==='restored')&&w.collection!==kind)return false
-   if(!terms.every(k=>/^#(?:\d+|(?:cq|rs)-[a-f0-9]+)$/.test(k)?k.slice(1)===w.id:searchable.get(w.id).includes(k)))return false
+   if(['changqing','restored','completed'].includes(kind)&&w.collection!==kind)return false
+   if(!terms.every(k=>/^#(?:\d+|(?:cq|rs|cp)-[a-f0-9]+)$/.test(k)?k.slice(1)===w.id:searchable.get(w.id).includes(k)))return false
    if((mode&&w.mode!==mode)||(category&&w.category!==category)||(mods&&w.label!==mods))return false
    if(kind==='star'&&!stars.has(w.id)||kind==='fresh'&&(!n||seen.has(w.id))||kind==='seen'&&!seen.has(w.id))return false
    if(scale&&(!n||scale!==(w.n<=100?'s':w.n<=500?'m':w.n<=1000?'l':'xl')))return false
@@ -162,7 +166,7 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
  function reset(target='',kind=''){
   const m=state.model
   state=defaultView();state.model=m;state.kind=kind
-  if(kind==='changqing')state.sort='large'
+  if(kind==='changqing'||kind==='completed')state.sort='large'
   if(target)state.q='#'+target
   byId('wkSearch').value=state.q
   for(const k of form)byId('wk'+k).value=state[k]
@@ -174,7 +178,7 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
  function card(w){
   const p=w.files[0],useModel=!!p?.model&&(state.model||!w.photo)
   const thumb=useModel?model(p):w.photo?preview('wk-cover-'+w.photo):''
-  const tag=restored(w)?'补全 '+fmt(w.from.count)+' 件':local(w)?(p.boxes?fmt(p.boxes)+' 个装饰箱':labels[w.label]):!p?'仅资料':useModel&&!state.model?'模型预览':!useModel&&state.model?'作者配图':w.label==='mod'?'需模组':''
+  const tag=completed(w)?'补肤 '+fmt(w.from.count)+' 件 · 含推定':restored(w)?'补全 '+fmt(w.from.count)+' 件':local(w)?(p.boxes?fmt(p.boxes)+' 个装饰箱':labels[w.label]):!p?'仅资料':useModel&&!state.model?'模型预览':!useModel&&state.model?'作者配图':w.label==='mod'?'需模组':''
   return '<article class="wkCard" data-work="'+w.id+'"><button data-choose="'+w.id+'" title="'+esc(w.title)+' · #'+w.id+'" aria-pressed="'+(w.id===state.id)+'">'+
    '<div class="wkPicture">'+(thumb?'<img alt="" loading="lazy" decoding="async" src="'+thumb+'">':ico(Box))+
    (tag?'<span class="wkBadge">'+tag+'</span>':'')+(w.files.length>1?'<span class="wkPartCount">'+ico(Layers)+w.files.length+' 份</span>':'')+'</div>'+
@@ -224,13 +228,15 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
   state.hash=f?.hash||''
   for(const el of dialog.querySelectorAll('.wkFocusCard[data-part]'))el.setAttribute('aria-pressed',String(f?.order)===el.dataset.part)
   const related=index.get(w.similar)
-  const copy=copies.get(f?.native)
+  const original=restored(w)?w.from.original:f?.native
+  const copy=copies.get(original),proposal=full.get(original)
   const link=(id,label)=>'<button data-related="'+esc(id)+'">'+esc(label)+ico(ArrowRight)+'</button>'
-  const transfer=restored(w)?'<div class="wkTier">'+esc(w.from.note)+'</div>'+
-   '<div class="wkMuted">本机生成的副本，尚未在游戏内验证。</div>'+
-   link('cq-'+w.from.original.slice(0,10),'查看原件 '+w.from.base)+' '+
-   link('cq-'+w.from.source.slice(0,10),'外观来源 '+w.from.donor):
-   copy?link(copy.id,'查看皮肤补全版'):''
+  const transfer=(restored(w)?'<div class="wkTier">'+esc(w.from.note)+'</div>'+
+   '<div class="wkMuted">'+(completed(w)?'推定外观由工坊匹配，保留原染色。':'本机生成的副本，')+'尚未在游戏内验证。</div>'+
+   link('cq-'+original.slice(0,10),'查看原件 '+w.from.base)+' '+
+   (recovered(w)?link('cq-'+w.from.source.slice(0,10),'外观来源 '+w.from.donor):''):'')+
+   (proposal&&!completed(w)?link(proposal.id,'查看完整补肤方案'):'')+
+   (copy&&!recovered(w)?link(copy.id,proposal?'查看仅对位补全版':'查看皮肤补全版'):'')
   const pics=(w.photo?'<button class="wkDetailImage" data-zoom title="放大作者配图"><img alt="作者配图" src="'+photo(w)+'"><span>作者配图</span>'+ico(Maximize2)+'</button>':'')+
    (f?.model?'<button class="wkDetailImage" data-zoom title="放大模型预览"><img alt="模型预览" src="'+model(f)+'"><span>模型预览</span>'+ico(Maximize2)+'</button>':'')
   const many=w.files.length>1
@@ -262,7 +268,7 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
     w.mods.map(([name,required])=>'<div><span>'+esc(name)+'</span><b>'+(required?'必需':'可选')+'</b></div>').join('')+'</details>':''
   const fileInfo=f?'<details class="wkMods"><summary>文件信息</summary>'+
     '<p>'+esc(f.name)+'<br>'+esc(f.creator||'未署名')+'</p><samp>'+(local(w)?w.aliases.map(esc).join('<br>'):esc(rawName(w,f)))+'<br>SHA-256<br>'+esc(f.native||f.hash)+'</samp></details>':''
-  panel.innerHTML='<div class="wkDetailScroll">'+(local(w)?'<div class="wkAuthor"><span class="wkId">长情群分享</span><span>'+(restored(w)?'皮肤补全副本':'本机模板锤原件')+'</span></div>':
+  panel.innerHTML='<div class="wkDetailScroll">'+(local(w)?'<div class="wkAuthor"><span class="wkId">长情群分享</span><span>'+(completed(w)?'工坊推定补肤':restored(w)?'皮肤补全副本':'本机模板锤原件')+'</span></div>':
    '<div class="wkAuthor"><span class="wkId">#'+w.id+'</span><span>'+modes[w.mode]+'</span><span>'+esc(categories[w.category])+'</span><a rel="noopener noreferrer" target="_blank" href="'+source+w.id+'">原作'+ico(ExternalLink)+'</a></div>')+
    '<div class="wkHead"><h3>'+esc(w.title)+'</h3>'+favorite(w,'wkFav')+'</div>'+
    (local(w)?'<div class="wkAuthor"><span>模板署名</span><strong>'+esc(w.by)+'</strong></div>':
@@ -413,7 +419,7 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
   if(d.choose)return choose(index.get(d.choose))
   if(d.part){state.hash=val().files[Number(d.part)-1].hash;detail();return}
   if(d.page){state.page=Number(d.page);state.top=0;renderPage();return}
-  if(d.kind==='changqing'||d.kind==='restored')return reset('',d.kind)
+  if(['changqing','restored','completed'].includes(d.kind))return reset('',d.kind)
   if(d.kind!==undefined){state.kind=d.kind;refilter();return}
   if(d.mode!==undefined){state.mode=d.mode;refilter();return}
   if(d.image!==undefined){remember();state.model=d.image==='model';filter();renderPage();return}

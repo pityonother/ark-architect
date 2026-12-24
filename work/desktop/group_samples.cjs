@@ -12,14 +12,16 @@ module.exports=function appendGroup(options){
  const root=path.resolve(__dirname,'../../local-data/collections/changqing')
  if(!fs.existsSync(root))return
  const source=appendCollection(options,root,'changqing')
- const copies=root+'-restored'
- if(fs.existsSync(path.join(copies,'index.json')))appendCollection(options,copies,'restored',source)
+ for(const kind of ['restored','completed']){
+  const folder=root+'-'+kind
+  if(fs.existsSync(path.join(folder,'index.json')))appendCollection(options,folder,kind,source)
+ }
 }
 
 function appendCollection({wk,levels,store,catalog,meshes,lib},root,collection,source){
  const manifest=fs.readFileSync(path.join(root,'index.json'))
  const {items,source:parent}=JSON.parse(manifest)
- const restored=collection==='restored'
+ const restored=collection!=='changqing',completed=collection==='completed'
  if(restored)assert.equal(parent,source,'补全版与当前原件库不符')
  const overlay=path.join(root,'covers','index.json')
  const covers=fs.existsSync(overlay)?JSON.parse(fs.readFileSync(overlay)):null
@@ -37,7 +39,7 @@ function appendCollection({wk,levels,store,catalog,meshes,lib},root,collection,s
  wk.labels.modLooks='外部皮肤'
  wk.labels.plain='基础建筑'
  for(const {native,hash,image,aliases,from} of items){
-  const id=(restored?'rs-':'cq-')+native.slice(0,10)
+  const id=(completed?'cp-':restored?'rs-':'cq-')+native.slice(0,10)
   if(names.has(id))throw Error('Duplicate sample ID '+id)
   names.add(id)
   const raw=read(native,'.template',native),bytes=read(native,'.json',hash)
@@ -73,7 +75,13 @@ function appendCollection({wk,levels,store,catalog,meshes,lib},root,collection,s
    category:'other',label:external?'modLooks':official?'pack':'plain',date:'',downloads:0,likes:0,mode:'',
    mods:[],n,listed:n,sourceCount:aliases.length,failed:0,files:[file]}
   if(restored){
-   for(const key of [from.original,from.source])
+   if(completed){
+    assert(preview,'缺少补肤预览图 '+t.name)
+    assert.equal(stats.resolved,from.count+from.originalCount,'本机皮肤可见数量有变 '+t.name)
+    assert.equal(stats.resolved+from.protected+from.unsupported,n)
+    assert.equal(from.count,from.exact+from.inferred)
+   }
+   for(const key of completed?[from.original]:[from.original,from.source])
     assert(wk.items.some(w=>w.collection==='changqing'&&w.files[0].native===key),'补全来源缺失')
    work.from=from
   }
@@ -93,6 +101,6 @@ function appendCollection({wk,levels,store,catalog,meshes,lib},root,collection,s
   }
   totals.total++;totals.parts++;totals.works++
  }
- totals[restored?'restored':'group']=items.length
+ totals[restored?collection:'group']=items.length
  return sha(manifest)
 }
