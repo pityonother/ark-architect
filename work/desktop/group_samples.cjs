@@ -11,12 +11,16 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 module.exports=function appendGroup({wk,levels,store,catalog,meshes,lib}){
  const root=path.resolve(__dirname,'../../local-data/collections/changqing')
  if(!fs.existsSync(root))return
- const {items}=JSON.parse(fs.readFileSync(path.join(root,'index.json'),'utf8'))
+ const manifest=fs.readFileSync(path.join(root,'index.json'))
+ const {items}=JSON.parse(manifest)
+ const overlay=path.join(root,'covers','index.json')
+ const covers=fs.existsSync(overlay)?JSON.parse(fs.readFileSync(overlay)):null
+ const photos=covers?.source===sha(manifest)?covers.images:{}
  const index=makeCatalog(catalog,meshes),names=new Set(wk.items.map(w=>w.id))
  const originalKeys=new Set(wk.items.flatMap(w=>w.files.map(f=>f.hash)))
- const read=(h,ext,digest)=>{
+ const read=(h,ext,digest,folder=root)=>{
   if(!/^[a-f0-9]{64}$/.test(h))throw Error('Invalid native template ID')
-  const file=fs.readFileSync(path.join(root,h+ext))
+  const file=fs.readFileSync(path.join(folder,h+ext))
   if(sha(file)!==digest)throw Error('Unexpected content in group library '+h+ext)
   return file
  }
@@ -29,13 +33,15 @@ module.exports=function appendGroup({wk,levels,store,catalog,meshes,lib}){
   if(names.has(id))throw Error('Duplicate sample ID '+id)
   names.add(id)
   const raw=read(native,'.template',native),bytes=read(native,'.json',hash)
-  const preview=read(native,'.jpg',image)
+  const photo=photos[native]
+  const preview=photo?read(photo,'.jpg',photo,path.join(root,'covers')):read(native,'.jpg',image)
   const t=parseTemplate(bytes.toString('utf8'))
   assert.deepEqual(t,JSON.parse(stringifyTemplate(parseBinary(raw))))
   const n=t.entries.length
   const stats=lib.summary(t.entries),pack=new Set(),mods=new Set()
   const materials=new Set(),types=new Set()
-  let official=0,external=0,stale=0,hit=0
+  const missing={}
+  let official=0,external=0,stale=0,hit=0,bse=0,bseMatched=0
   for(const e of t.entries){
    types.add(e.structure)
    if(Object.hasOwn(meshes,e.structure))hit++
@@ -43,6 +49,9 @@ module.exports=function appendGroup({wk,levels,store,catalog,meshes,lib}){
    if(e.skinId){
     external++
     mods.add(String(e.skinId))
+    const look=lib.resolve(e)
+    if(!look)missing[e.skinId]=(missing[e.skinId]||0)+1
+    if(e.skinData.stringParams.some(x=>x.startsWith('BSE^'))){bse++;if(look)bseMatched++}
    }else if(e.skin.startsWith('/Game/Packs/')){
     official++
     pack.add(e.skin.split('/')[3])
@@ -50,7 +59,8 @@ module.exports=function appendGroup({wk,levels,store,catalog,meshes,lib}){
   }
   const file={hash,native,model:true,order:1,name:t.name,creator:t.creator,n,types:types.size,
    aliases:aliases.length,indices:[0],hit,matched:stats.resolved,skins:official+external,
-   materials:[...materials],pack:[...pack],providers:[...mods],official,external,stale,boxes:stats.boxes}
+   materials:[...materials],pack:[...pack],providers:[...mods],official,external,stale,boxes:stats.boxes,
+   missing,bse,bseMatched}
   const work={id,title:t.name,by:t.creator||'未署名',collection:'changqing',aliases,
    category:'other',label:external?'modLooks':official?'pack':'plain',date:'',downloads:0,likes:0,mode:'',
    mods:[],n,listed:n,sourceCount:aliases.length,failed:0,files:[file]}

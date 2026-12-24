@@ -27,6 +27,23 @@ def values(obj,k):
 def iterable(t):return t if isinstance(t,list) else []
 def boxcase(tag):
     return next((x for x in BOXES if x.casefold()==(tag or '').casefold()),tag)
+def skin_rows(m):
+    """Some skins store one variant list on the registered actor itself."""
+    p=m.get('props') or {}
+    if p.get('SkinData'):return p['SkinData']
+    variants=p.get('SkinVariants')
+    if m.get('plugin')!='Trees' or not variants:return []
+    tags={tag for tag in BOXES if any(
+        path and path.split('.')[-1]=='StructureBP_'+tag+'_C' for path in m.get('targets',[]))}
+    if len(tags)!=1:return []
+    row=dict(Tag=tags.pop(),Variants=variants)
+    default=m.get('defaultComponent') or {}
+    if ref(default.get('StaticMesh')):
+        row.update(Mesh=default['StaticMesh'],MeshLoc=default.get('RelativeLocation'),
+                   MeshRot=default.get('RelativeRotation'),MeshScale=default.get('RelativeScale3D'),
+                   MaterialOverrides=[{'MaterialOverride':v} for v in default.get('OverrideMaterials') or []])
+    else:row['bUseMeshForPreviewOnly']=True
+    return [row]
 def modular(m,d):
     return m['plugin']=='WeiyiModularHouse' and 'Tag' not in d and any(k.startswith('Primary_')for k in d)
 def eligible(m,d,mode):
@@ -42,8 +59,19 @@ def eligible(m,d,mode):
 class Cache:
     def __init__(self):
         self.inst=read(CACHE/'inventory.json')['installed']
-        self.ver={t['plugin']:str(t['version']) for t in self.inst}
         self.mods=read(CACHE/'registrations.json')
+        # Explicitly archived registrations only use previously decoded files.
+        # A new physical installation takes precedence over a retained version.
+        self.retained=[]
+        archived=CACHE/'retained.json'
+        if archived.is_file():
+            old=read(archived)
+            for pack in old['packs']:
+                if any(t['plugin']==pack['plugin'] or t['id']==pack['id'] for t in self.inst):continue
+                self.retained.append(pack)
+                self.mods.extend(m for m in old['records'] if m['plugin']==pack['plugin'] and
+                                 m['id']==pack['id'] and m['version']==pack['version'])
+        self.ver={t['plugin']:str(t['version']) for t in self.inst+self.retained}
         self.builtins=read(CACHE/'builtin.json') if (CACHE/'builtin.json').is_file() else []
         self.mods.extend(self.builtins)
     def path(self,kind,p):
@@ -66,7 +94,7 @@ class Cache:
         put(CACHE/(name+'.request.json'),{kind:selected})
         subprocess.run(['dotnet','run','--no-build','--project','skins/indexer','--','collect',name],cwd=ROOT,check=True)
     def gather(self,mode):
-        rows=[d for m in self.mods for d in m['props'].get('SkinData',[]) if eligible(m,d,mode)]
+        rows=[d for m in self.mods for d in skin_rows(m) if eligible(m,d,mode)]
         meshes=set(ref(p)for k in ['StaticMesh','Mesh'] for p in values(rows,k))
         mats=set(ref(p) for p in values(rows,'MaterialOverride'))
         tex=set()

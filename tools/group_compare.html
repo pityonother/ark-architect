@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>方舟建筑工坊 · 皮肤还原对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a141d;color:#eef6f8;font:15px/1.6 "Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1580px;margin:auto;padding:22px 3.8vw 30px}
+header,footer,.line,button{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{border-bottom:1px solid #29404e;padding-bottom:17px;margin-bottom:22px}
+.brand{font-weight:600;letter-spacing:1px}
+.brand i{display:inline-block;width:18px;height:18px;margin:0 17px 0 5px;vertical-align:-2px;transform:rotate(45deg);border:3px solid #71ecd7;box-shadow:4px 4px #318b98}
+small,footer,p{color:#a1b5c2;font-size:13px}
+small{display:block}
+.layout{display:grid;grid-template-columns: minmax(245px,23%) 1fr;gap:32px}
+h1{font-size:28px;letter-spacing:1px;margin:0 0 4px}
+p{margin:0 0 20px}
+button{cursor:pointer;border:none;background:none;color:inherit;text-align:left;font:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid white}
+nav button{width:100%;padding:14px 12px;border-bottom:1px solid #243540;border-left:3px solid transparent}
+nav button:hover{background:#152934}
+nav button[aria-pressed=true]{background:#153036;border-left-color:#75ecd2}
+nav strong{text-overflow:ellipsis;overflow:hidden;max-width:100%;white-space:nowrap;display:block}
+nav span,#title{min-width:0;overflow-wrap:anywhere}
+nav em{font:600 16px Consolas,monospace;color:#80e7cf}
+nav small{margin-top:4px}
+.line{min-height:44px}
+#title{font-size:20px;margin:0}
+#numbers{font-size:15px;color:#83ecd5}
+figure{margin:6px 0 13px;position:relative;overflow:hidden;background:#203844;aspect-ratio:1060/740;border:1px solid #38505e;isolation:isolate;--cut:36%}
+img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+#old{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+.tag{position:absolute;top:18px;background:#071720d9;padding:5px 13px;border-radius:4px;font-size:13px}
+#left{left:18px}
+#right{right:18px;color:#8af5d8}
+#divider{pointer-events:none;position:absolute;inset:0 auto 0 var(--cut);width:2px;background:#91efdb}
+#divider::after{content:'‹  ›';position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);background:#91efdb;color:#07202b;font:bold 24px/42px Arial;width:42px;text-align:center;border-radius:50%;box-shadow:0 3px 14px #101d2c88}
+input{position:absolute;inset:0;cursor:ew-resize;width:100%;height:100%;opacity:0;margin:0}
+figure:focus-within{outline:2px solid #91efdb}
+footer{flex-wrap:wrap}
+footer div{display:flex;gap:6px}
+footer button{padding:4px 12px;border-radius:5px;border:1px solid #3b5865}
+footer button:hover{border-color:#75ecd2;color:white}
+#note{margin-top:18px;padding-top:15px;border-top:1px solid #274351;overflow-wrap:anywhere}
+@media(min-width:1100px){.scene{max-width:calc((100vh - 222px)*1.4324);min-width:620px;width:100%;margin:auto}}
+@media(max-width:920px){.layout{display:flex;flex-direction:column;gap:10px}nav{display:flex;overflow-x:auto}nav button{min-width:199px}#note{margin:8px 0;padding:6px 0}header{flex-wrap:wrap}h1{font-size:22px}}
+</style>
+<main>
+ <header><div class="brand"><i></i>ARK Architect　方舟建筑工坊</div><small>长情群分享　/　工坊实拍　/　同机位对照</small></header>
+ <div class="layout">
+  <section>
+   <h1>皮肤还原对照</h1>
+   <p id="summary"></p>
+   <nav id="items" aria-label="选择模板"></nav>
+   <p id="note"></p>
+  </section>
+  <section class="scene">
+   <div class="line"><h2 id="title"></h2><span id="numbers"></span></div>
+   <figure id="stage">
+    <img id="now" alt="更新后的工坊"><img id="old" alt="更新前的工坊">
+    <span class="tag" id="left">更新前</span><span class="tag" id="right">更新后</span>
+    <div id="divider"></div>
+    <input id="split" type="range" min="0" max="100" value="36" aria-label="拖动调整对照分界线">
+   </figure>
+   <footer><span>拖动分界线查看差异。灯光和落叶为近似效果。</span>
+    <div><button data-cut="100">更新前</button><button data-cut="50">对比</button><button data-cut="0">更新后</button></div>
+   </footer>
+  </section>
+ </div>
+</main>
+<script>
+const {rows,totals}=/*REPORT*/null
+const el=id=>document.getElementById(id)
+const fmt=n=>n.toLocaleString('zh-CN')
+const text=(id,s)=>el(id).textContent=s
+text('summary','这 '+rows.length+' 份模板共多显示 '+fmt(totals.restored)+' 件皮肤。数字为工坊内匹配的构件数，未做游戏实测。')
+function cut(n){
+ el('split').value=n
+ el('stage').style.setProperty('--cut',n+'%')
+ el('left').hidden=n<10
+ el('right').hidden=n>90
+ el('divider').hidden=n==100||n==0
+}
+function show(row){
+ const stem='外观对照/同视角/'+row.native.slice(0,10)
+ el('now').src=stem+'-new.jpg'
+ el('old').src=stem+'-old.jpg'
+ text('title',row.title+(row.detail?' · 落叶近景':''))
+ text('numbers',fmt(row.previous)+' → '+fmt(row.matched)+' / '+fmt(row.active)+' 件')
+ const missing=Object.entries(row.missing).map(([id,count])=>'Mod '+id+' 共 '+fmt(count)+' 件')
+ text('note',row.title+' 全模板共 '+fmt(row.total)+' 件构件。'+(missing.length?'暂用原建筑显示的有 '+missing.join('、')+'。':'所有带皮肤的构件都匹配到了模型。')+
+   (row.bse?'已显示 '+row.bseMatched+' / '+row.bse+' 件 BSE 变换。':''))
+ Array.from(el('items').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(rows[i]===row)))
+ cut(47)
+}
+rows.forEach(row=>{
+ const b=document.createElement('button')
+ b.innerHTML='<span><strong></strong><small></small></span><em></em>'
+ b.querySelector('strong').textContent=row.title
+ b.querySelector('small').textContent='皮肤匹配 '+fmt(row.matched)+' / '+fmt(row.active)
+ b.querySelector('em').textContent='+'+fmt(row.restored)
+ b.onclick=()=>show(row)
+ el('items').append(b)
+})
+el('split').oninput=e=>cut(+e.target.value)
+document.querySelectorAll('[data-cut]').forEach(b=>b.onclick=()=>cut(+b.dataset.cut))
+show(rows[0])
+</script>
+</html>

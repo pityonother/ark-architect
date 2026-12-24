@@ -1,6 +1,7 @@
 """Import a private collection of original ASA templates. No network or game access.
 
 python -B tools/group_templates.py Downloads.zip
+python -B tools/group_templates.py --refresh-covers --exe "path/to/updated/ARK Architect.exe"
 python -B tools/desktop_build.py --reuse-host --install
 python -B tools/group_templates.py --verify
 
@@ -12,6 +13,7 @@ import gzip
 import hashlib
 import json
 import re
+import shutil
 import sqlite3
 import stat
 import subprocess
@@ -187,7 +189,7 @@ def assert_open(page, dest, item, issues):
         raise ValueError("打开后内容发生变化 " + item["title"])
 
 
-def render(dest, manifest, exe):
+def render(dest, manifest, exe, covers=None):
     """Render native originals with the installed WPF editor, never the user's workspace."""
     with (
         tempdir() as root,
@@ -211,7 +213,7 @@ def render(dest, manifest, exe):
             page.locator("#dialog").wait_for(state="hidden", timeout=45000)
             page.mouse.move(1260, 800)
             assert_open(page, dest, item, issues)
-            target = dest / (key + ".jpg")
+            target = (covers or dest) / (key + ".jpg")
             page.locator("#world").screenshot(
                 path=target, type="jpeg", quality=90, timeout=14000
             )
@@ -221,6 +223,38 @@ def render(dest, manifest, exe):
             ):
                 raise ValueError("预览截图校验失败")
             item["image"] = digest(target)
+
+
+def refresh_covers(exe):
+    """Publish a complete set of previews without editing the author's files."""
+    index = BASE / "index.json"
+    original = digest(index)
+    manifest = json.loads(index.read_bytes())
+    for row in manifest["items"]:
+        key = row["native"]
+        if not re.fullmatch("[0-9a-f]{64}", key) or digest(BASE / (key + ".template")) != key:
+            raise ValueError("模板原件校验失败")
+        if digest(BASE / (key + ".json")) != row["hash"]:
+            raise ValueError("模板解码记录校验失败")
+    store = BASE / "covers"
+    store.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=store) as tmp:
+        temp = Path(tmp)
+        render(BASE, manifest, exe, temp)
+        keys = {}
+        for row in manifest["items"]:
+            h = row["image"]
+            target = store / (h + ".jpg")
+            if not target.exists():
+                shutil.copyfile(temp / (row["native"] + ".jpg"), target)
+            if digest(target) != h:
+                raise ValueError("预览图校验失败")
+            keys[row["native"]] = h
+        if digest(index) != original:
+            raise RuntimeError("模板库已经更新，请重新生成")
+        output(temp / "index.json", dict(source=original, images=keys))
+        (temp / "index.json").replace(store / "index.json")
+    print("Verified previews", len(keys))
 
 
 def write_guide(lib, items):
@@ -283,6 +317,9 @@ def verify(exe):
     items = json.loads((BASE / "index.json").read_bytes())["items"]
     lib = library_of(exe.parent)
     stats = verify_pack(lib)
+    covers = BASE / "covers" / "index.json"
+    overlay = json.loads(covers.read_bytes()) if covers.exists() else {}
+    photos = overlay.get("images", {}) if overlay.get("source") == digest(BASE / "index.json") else {}
     print("Resources", lib.name, stats["works"], stats["parts"])
     with (
         tempdir() as root,
@@ -318,6 +355,26 @@ def verify(exe):
             page.locator("#wkOpen").click()
             page.locator("#wk").wait_for(state="hidden", timeout=45000)
             assert_open(page, BASE, item, issues)
+            if photos:
+                actual = page.evaluate("""async id=>{
+                 const bytes=await arkAssets.binary('group-photo-'+id)
+                 const hash=await crypto.subtle.digest('SHA-256',bytes)
+                 return [...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('')
+                }""",item["native"])
+                assert actual == photos[item["native"]]
+            with_skins = page.evaluate("""()=>arkAssets.testView.rows.filter(r=>r?.p?.startsWith('@skin/')).length""")
+            if page.locator("#skinLocations").count():
+                page.locator("#skinLocations summary").click()
+                first = page.locator("#skinLocations [data-skin-at]").first
+                position = first.get_attribute("data-skin-at")
+                first.click()
+                wait_for(lambda: "构件 #" + position in page.locator("#info").inner_text())
+                if with_skins:
+                    page.locator("#skShow").click()
+                    wait_for(lambda: page.evaluate("""()=>arkAssets.testView.rows.every(r=>!r?.p?.startsWith('@skin/'))"""))
+                    page.locator("#skShow").click()
+                    wait_for(lambda: page.evaluate("""()=>arkAssets.testView.rows.filter(r=>r?.p?.startsWith('@skin/')).length""")==with_skins)
+                assert_open(page, BASE, item, issues)
         page.locator("#samples").click()
         page.locator("#wkReset").click()
         page.locator("#wkSearch").fill("长情")
@@ -332,9 +389,14 @@ def verify(exe):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("source", type=Path, nargs="?")
-    p.add_argument("--verify", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--verify", action="store_true")
+    mode.add_argument("--refresh-covers", action="store_true")
     p.add_argument("--exe", type=Path, default=LIVE)
     args = p.parse_args()
+    if args.refresh_covers:
+        refresh_covers(args.exe.resolve())
+        return
     if args.verify:
         verify(args.exe.resolve())
         return

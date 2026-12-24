@@ -2,7 +2,7 @@
 from sources import *
 import io,bisect,functools,struct
 import numpy as np
-from PIL import Image
+from PIL import Image,ImageFilter
 sys.path[:0]=[str(ROOT),str(ROOT/'materials')]
 from texture.decode import decode,_values
 from steampunk import bake as bake_steam
@@ -65,6 +65,10 @@ class ShaderCache:
             src=self.s.path('texture',path)
             if not isKit and not src.exists():return None
             dst=self.s.path('maps2',path).with_suffix('.webp')
+            petals=(path=='/Trees/vegetation/arbrefleuri/rose/AS30_Flower03Back_dif_su'
+                    and self.s.ver.get('Trees')=='9404131')
+            if petals:
+                dst=dst.with_name(hashlib.sha256((dst.stem+'-petal1').encode()).hexdigest()[:26]+'.webp')
             large=isKit and '_UDIM' in path.upper()
             if large:
                 a=material_reader.asset(path)
@@ -76,6 +80,15 @@ class ShaderCache:
                     if '..' in path or '\\'in path:raise ValueError()
                     img=decode(path,KIT).convert('RGBA')
                 else:img=baked(src)
+                if petals and img.getextrema()[3]==(255,255):
+                    # This two-sided masked material has just one BC1 colour
+                    # map without an alpha channel. Approximate its coverage
+                    # from the petals' local contrast against the flat border.
+                    rgb=np.asarray(img,dtype='f4')[:,:,:3]
+                    bg=np.median(rgb[:8].reshape(-1,3),axis=0)
+                    diff=np.linalg.norm(rgb-bg,axis=2)
+                    mask=Image.fromarray(np.clip((diff-9)*14,0,255).astype('uint8'))
+                    img.putalpha(mask.filter(ImageFilter.GaussianBlur(2.0)))
                 if large:img=img.convert('RGB')
                 img.thumbnail((1024,1024) if large else (384,384),Image.Resampling.LANCZOS)
                 if img.mode=='RGBA' and img.getextrema()[3]==(255,255):img=img.convert('RGB')
@@ -121,6 +134,12 @@ class ShaderCache:
         if id in self.mats:return id
         base,blend,refs=self.params(path)
         d=dict(base)
+        # Cooked Vines instances have a null local Albedo Map import. Resolve
+        # the confirmed matching Extinction material in the installed kit.
+        if (path in ('/Vines/Materials/MI_Yucca_Flowered_EX','/Vines/Materials/MI_Yucca_Flowered_EX_Bark')
+                and self.s.ver.get('Vines')=='9558097' and not d.get('albedomap')):
+            kit_material='/Game/Extinction/Environment/Desert/Vegetation/Foliage/'+path.split('/')[-1]
+            d['albedomap']=self.params(kit_material)[0].get('albedomap')
         for k in ['TextureParams','ColorParams','FloatParams']:
             for e in over.get(k,[]):
                 d[normkey(str(e.get('Key','')))]=signal(e.get('Value'))
@@ -131,6 +150,8 @@ class ShaderCache:
         def iscolor(p):
             return isinstance(p,str)and p.startswith('/')and not re.search(r'(?i)(?:_[nm]|_or[mh]|_rma|_mask|_normal|_CCOT|_CM|_AO|_R|_MRA|_RHAM|_ROM|_RMO|_RM|_roughness|_noise|_WEAR|_Masks|_CNR|_colorized)(?:_NVT)?(?:_VT)?$',p)
         candidates=[albedo,*tx,*[t for t in refs if re.search('(?i)(diffuse|_BC|_D(_VT)?$|albedo|base.?color|_COLOR)',t)]]
+        if path.startswith('/Trees/'):
+            candidates.extend(t for t in refs if re.search('(?i)(_dif_|_diff_|_col$)',t))
         layered=None
         if path.startswith('/Game/Packs/Steampunk/Structures/Tileset/') and 'tex12texturediffuse'in d:
             try:layered=bake_steam(self,d)
@@ -159,6 +180,34 @@ class ShaderCache:
                  alpha=0 if hidden else param('opacity opacityvalue',.32 if glass else .66 if blend in ('BLEND_Translucent','BLEND_Additive')else 1))
         if layered:
             mat.update(orm=layered[1],metal=1,rough=1,color=None,emissive=None,lit=None)
+        if path.startswith('/Skins_ModernPlaster/'):
+            # Only apply a dye to a whole slot if both the uniform mask and
+            # the material parameter identify that region.
+            mask=str(d.get('colorization',''))
+            for i,color in enumerate(('Red','Green','Blue','Cyan','Magenta','Yellow')):
+                if mask.endswith('/Colorization/T_'+color+'_CM') and ('color'+str(i)) in d:
+                    mat['dyeSlot']=i
+                    break
+        if path.startswith(('/ElvenStructureSkins/','/OrientalSanctum/')):
+            # Only uniform single-region masks allow a whole-slot override.
+            mask=str(d.get('colorizationmask',''))
+            for i,color in enumerate(('Red','Green','Blue','Cyan','Magenta','Yellow')):
+                if mask not in (f'/ElvenStructureSkins/Materials/Colorized/MM/Masks/T_{color}_VT1',
+                                f'/OrientalSanctum/Materials/Color_Mask/ColoMask_{i}_GoldenDynasty'):continue
+                mat['dyeSlot']=i
+                tint=d.get('color'+str(i))
+                if isinstance(tint,list) and d.get('usingcolor'+str(i),1)>0:
+                    mat.update(color=tint,kind='local')
+                break
+            if (path=='/OrientalSanctum/Materials/GoldMat_Main_MI'
+                    and albedo=='/OrientalSanctum/Materials/Textures/BlackTexture_VT'
+                    and mat.get('dyeSlot')==0 and mat.get('color')):
+                # UE adds the mask's gold over a black base. Multiplying by
+                # that map would zero the material, including user dyes.
+                mat.pop('map',None)
+                intensity=d.get('color0redintensity',1)
+                if isinstance(intensity,(int,float)) and 0<intensity<=4:
+                    mat['color']=[round(v*intensity,5) for v in mat['color']]
         if al in self.atlas:
             mat['xy']=self.atlas[al]
             # Color0 tints one paint region, not the entire Frontier atlas.

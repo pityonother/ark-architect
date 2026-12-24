@@ -138,3 +138,10 @@ button.skinEntry kbd{margin-left:auto;font:11px var(--mono);background:#122b36;p
  #skinTabs button{padding-inline:9px}
  #skinActions button{font-size:12px}
 }
+#skinLocations{margin:0;padding:12px 16px;border-bottom:1px solid var(--line)}
+#skinLocations .skinLocate{display:flex;width:100%;height:auto;padding:8px 10px;margin:5px 0;justify-content:space-between;text-align:left;gap:6px}
+#skinLocations .skinLocate span{min-width:0}
+#skinLocations .skinLocate b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#skinLocations .skinLocate small{display:block;font-size:11px;margin-top:3px;font-variant-numeric:tabular-nums}
+#skinLocations .skinLocate em{flex:none;color:var(--sea);font-style:normal;font-size:12px}
+#skinLocations .fallback em{color:#f3bd77}

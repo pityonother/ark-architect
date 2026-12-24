@@ -156,6 +156,13 @@ def main():
     stage=OUT/'publish'
     stage.mkdir(exist_ok=True)
     make(stage,lib,args.library_only,args.reuse_host)
+    # A change in local mod availability can change both the counters and the
+    # thumbnail. Render in the isolated candidate before switching the live app.
+    if args.refresh and (STORE/'collections/changqing/index.json').is_file():
+        call(sys.executable,'-B',ROOT/'tools/group_templates.py','--refresh-covers','--exe',stage/EXE)
+        lib=library(False)
+        (stage/'library.json').write_bytes(config(stage,lib))
+        if library_of(stage)!=lib.resolve():raise ValueError('Invalid library after cover refresh')
     # Launch the real packaged EXE in an isolated disposable workspace first.
     env={**os.environ,'ARK_V2_EXE':str(stage/EXE)}
     call(sys.executable,'-B','desktop/host_test.py','--empty',cwd=WORK,env=env)

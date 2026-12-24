@@ -232,9 +232,11 @@ export class Studio{
   if(!a)return
   const token=++this.session
   const glass=this.lib.glass(a)
+  const foliage=a.parts.map(p=>this.lib.cat.models[p[0]].foliage).find(Boolean)
   $('Scene').classList.toggle('glass',!!glass)
-  text('Quality',this.lib.quality(a)+(a.partial?' · 静态部分':glass?' · 玻璃近似':' · 近似预览'))
+  text('Quality',this.lib.quality(a)+(foliage?' · 花冠简化':a.fx?' · 特效近似':a.partial?' · 静态部分':glass?' · 玻璃近似':' · 近似预览'))
   $('Quality').title=(glass?'预览背景网格用于比较透明度。首个透明玻璃槽不透明度约 '+Math.round(glass*100)+'%。':'')+'本机模型和静态材质预览。动画、着色器、光照和透明效果可能与游戏不同。'
+  if(foliage)$('Quality').title='预览从 '+foliage.sourceCards.toLocaleString()+' 张原始花片中取样 '+foliage.cards.toLocaleString()+' 张，并放大花片来保持花冠覆盖。导出保留原始皮肤和变体。'
   $('Host').hidden=!a.decor
   active('Host',this.overlay)
   text('Size','加载模型…')
@@ -294,6 +296,7 @@ export class Studio{
   const replace=matches.length?'<button id="skinApply" class="'+(a.decor?'':'primary')+'">应用到所选 '+matches.length+' 件</button>':''
   let hint=a.decor?'指向构件表面或空地，单击连续摆放。':matches.length?'仅修改匹配的构件，跳过温室和锁定件。':host?'先在建筑中选中匹配的构件，或直接放置一件。':'缺少对应的本机构件，当前仅供预览。'
   if(a.readOnly)hint='分件预览会逐项切换主体或饰条。模组使用独立的参数格式，暂不写入建筑。'
+  else if(a.fx)hint='本机外观与特效参数，光照和粒子运动为近似预览。'
   else if(a.partial)hint='仅显示可读取的静态部分，动态特效或个别材质可能缺失。'
   if(a.aliases?.length>1)hint='有 '+a.aliases.length+' 个变体与当前静态预览相同，已合并。'
   if(a.decor&&matches.some(e=>!lib.can(a,e)))hint='应用时将同步更换所选装饰箱的尺寸，保留位置和旋转。'

@@ -35,3 +35,19 @@ test('measured closed door mirrors a single leaf about its centre line',()=>{
  assert.equal(drawParts(fixture,{...look,parts:out}),out)
  assert.equal(p[7],110)
 })
+
+test('Astraeos closed door and gate each keep one source record and two visual leaves',()=>{
+ for(const [tag,cid,offset,extent,name] of [
+  ['Door_Double',2,50,55,'GREEK DOORS SM GREEK DoorWall V2'],
+  ['Gate',1,100,103.5,'GREEK GATE SMALL SM GREEK GATE']
+ ]){
+  const set={plugin:'AstraeosStructures_CustomCosmetic',version:'9416108',id:1183089,cid}
+  const fixture={sets:[set],models:{model:{name,bounds:[-13,-extent,-100,13,extent,100]}}}
+  const look={s:0,tag,n:0,parts:[['model',[1,0,0,-15,0,-1.04,0,offset,0,0,1,-5],['wood']]]}
+  const both=drawParts(fixture,look)
+  assert.deepEqual(both.map(([,m])=>[m[3],m[7],m[11]]),[[-15,offset,-5],[-15,-offset,-5]])
+  assert.equal(look.parts.length,1)
+  assert.equal(drawParts(fixture,{...look,parts:both}),both)
+  assert.equal(drawParts({...fixture,sets:[{...set,version:'other'}]},look),look.parts)
+ }
+})

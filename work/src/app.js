@@ -2,6 +2,8 @@ import {baseEntry,baseTemplate,hasSkin} from '../exchange/base.js'
 import {Studio} from '../skins/studio.js'
 import {Appearances} from '../skins/render.js'
 import {boxTag} from '../skins/library.js'
+import {parameters} from '../skins/parameters.js'
+import {payload} from '../skins/presets.js'
 import {garden,gardenName} from '../skins/garden.js'
 import {surfacePose,offsetLabel} from '../skins/placement.js'
 import {makeCatalog,available,defaultSource,unify,unifiedTier,plansFor,upgrade,verifyUpgrade,serialize,suffix,archive,tiers as materialTiers,ALL,isProtected} from '../tiers/convert.js'
@@ -84,7 +86,7 @@ let analysis=null,phase=null,trace=false,wire=[],clock=null,running=null
 const E=()=>t.entries, head=()=>[...selected][0],editable=()=>[...selected].filter(i=>!locked.has(i)),jumps=()=>t.snapOverrides||[]
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
 const clone=t=>parseTemplate(stringifyTemplate(t))
-let skinBrush=null
+let skinBrush=null,brushSource=null
 let boxMode='surface',boxOffset=0,overBox=false,lastPlaced=-1
 const skins=data.skinStats?new Appearances(view):null
 if(skins)view.appearances=skins
@@ -114,11 +116,13 @@ const skinStudio=skins?new Studio(skins,{
 }):null
 function brushEntry(loc,rot){
  const e=makeEntry(brush,loc,rot)
+ if(tool==='build'&&skinBrush&&brushSource?.structure===brush&&skins.lib.resolve(brushSource)===skinBrush)
+  return {...e,...structuredClone(payload(brushSource)),colors:[...brushSource.colors]}
  return tool==='build'&&skinBrush?skins.lib.apply(e,skinBrush):e
 }
 function selectSame(e){
  if(!db[e.structure])return toast('此构件未收录，可以平移复制')
- selectPath(e.structure,skins?.lib.resolve(e))
+ selectPath(e.structure,skins?.lib.resolve(e),e)
 }
 function placementControls(){
  const a=skinBrush,lib=skins.lib,s=a&&lib.sets[a.s],name=a?lib.meta(a.group).name:label(brush)
@@ -164,11 +168,53 @@ function showLooks(){
  skins.enabled=!skins.enabled;rebuild();renderPanel()
  toast(skins.enabled?'显示已选皮肤':'仅显示底层构件，已保留皮肤数据')
 }
+function skinInfo(e){
+ const preview=skins.lib.preview(e),a=preview?.look
+ const settings=preview||parameters(e,{}),b=settings?.bse
+ let html=a?kv('外观',skins.lib.meta(a.group).name):note('当前显示基础构件，原始皮肤记录已保留。')
+ if(e.skinId)html+=kv('模组 / 系列',e.skinId+' / '+e.skinVariant)
+ if(settings)html+=kv('变体',settings.variant?'V'+settings.variant:'默认')
+ if(b){
+  html+=kv(a?'外观缩放':'记录缩放',b.scale+' ×'+(b.requested!==b.scale?'（原值 '+b.requested+'）':''))
+  if(b.axes.length)html+=kv('局部翻转',b.axes.join(' / '))
+  if(b.rotation.some(Boolean))html+=kv('旋转 X / Y / Z',b.rotation.join('° / ')+'°')
+ }
+ if(settings?.opacity!=null)html+=kv('最小不透明度',Math.round(settings.opacity*10000)/100+'%')
+ if(a?.parts.some(p=>skins.lib.cat.models[p[0]].foliage))html+=kv('花冠预览','本机花片 · 降低密度')
+ if(a?.fx)html+=kv('特效预览',a.fx.some(f=>f.kind==='lamp')?'暖光 · 近似':'飘落叶片 · 近似')
+ else if(a?.partial)html+=note('静态预览，部分材质或粒子特效未还原。')
+ const strings=e.skinData?.stringParams||[]
+ if(strings.length||preview?.generic)html+='<details class="proof"><summary>模板皮肤参数</summary>'+
+  (preview?.generic?note('通用皮肤路径，已按模组和系列匹配。'):'')+
+  strings.map(v=>'<code>'+esc(v)+'</code>').join('')+'</details>'
+ return html
+}
+// Show one representative in place, even if its mesh is missing. This keeps
+// the whole template in context without selecting hundreds of pieces to edit.
+function skinLocations(){
+ const groups=new Map()
+ E().forEach((e,i)=>{
+  if(!e.skinId||!e.skin||e.skin==='None'||skins.lib.protected(e))return
+  const look=skins.lib.preview(e),p=look||parameters(e,{}),b=p?.bse
+  const key=[e.skinId,e.skinVariant,p?.variant,!!look,b?.scale,b?.axes.join(''),b?.rotation.join('/')].join('|')
+  if(!groups.has(key))groups.set(key,{e,i,look,p,n:0})
+  groups.get(key).n++
+ })
+ if(!groups.size)return ''
+ const sorted=[...groups.values()].sort((a,b)=>Number(!!b.look)-Number(!!a.look)||Number(!!b.p?.bse)-Number(!!a.p?.bse)||b.n-a.n)
+ return '<details class="proof" id="skinLocations"><summary>按皮肤定位 · '+groups.size+' 组</summary>'+
+  note('点击定位该组首件。取消选择后可继续查看其他组。')+
+  sorted.map(({e,i,p,look,n})=>{
+   const label=[e.skinId+' / '+e.skinVariant,p?.variant?'V'+p.variant:'',p?.bse?p.bse.scale+'×':'',p?.bse?.axes.join('')].filter(Boolean).join(' · ')
+   return '<button type="button" data-skin-at="'+i+'" class="skinLocate'+(look?'':' fallback')+'"><span><b>'+
+    esc(look?look.set.title:'暂用原建筑')+'</b><small>'+esc(label)+'</small></span><em>'+n+' 件</em></button>'
+  }).join('')+'</details>'
+}
 function entryLooks(ids){
  if(!skins||!ids.length||ids.every(i=>isProtected(E()[i].structure,db[E()[i].structure])))return ''
- const e=E()[ids[0]],seen=ids.filter(i=>hasSkin(E()[i])&&!isProtected(E()[i].structure,db[E()[i].structure])).length
+ const e=E()[ids[0]],seen=ids.filter(i=>E()[i].skin&&E()[i].skin!=='None'&&!isProtected(E()[i].structure,db[E()[i].structure])).length
  const a=seen?skins.lib.resolve(e):null
- return block('皮肤与装饰箱',(a&&ids.length===1?kv('外观',skins.lib.meta(a.group).name)+kv('变体',a.n?'V'+a.n:'默认'):seen?note(ids.length===1?'当前外观缺少匹配的本机模型，保留原始记录。':'其中 '+seen+' 件已有皮肤。'):'')+
+ return block('皮肤与装饰箱',(seen?ids.length===1?skinInfo(e):note('其中 '+seen+' 件已有皮肤。'):'')+
  row(btn('skNew',seen?'更换皮肤':'选择皮肤')+(seen?btn('skClear','移除皮肤'):''))+
  (seen?btn('skShow',skins.enabled?'查看原建筑与箱体':'恢复显示皮肤','whole'):'')+
  (a&&a.decor&&ids.length===1?row(btn('skAnother','放置同款 · B')+btn('skPosition','移动至光标')):''))
@@ -299,7 +345,8 @@ function setPanel(p){
  }
  renderPanel();$('info').scrollTop=0;updateButtons()
 }
-function selectPath(path,a=null){
+function selectPath(path,a=null,source=null){
+ brushSource=source
  skinBrush=a;boxOffset=0;lastPlaced=-1
  if(a&&skins&&!skins.enabled){skins.enabled=true;rebuild()}
  brush=path;brushAngle=0;selected.clear();setTool('build');setPanel('properties')
@@ -410,10 +457,19 @@ function renderPanel(){
   const credit=record?.w.collection?'长情群分享  /  模板署名 '+record.w.by:record?'Wikily #'+record.w.id+'  /  '+record.w.by+(record.w.files.length>1?'  /  第 '+record.f.order+' 份':''):ref===5?'工坊原创  /  11 × 7 格':ref>=0?'Wikily #'+sampleIds[ref]+'  /  '+t.creator:t.creator||'Player'
   html('info',block('',(shot?'<img class="cover" id="pic" src="'+shot+'" title="查看作者配图对照">':ref===5?'<button class="whole" id="switchLight">切换日光与夜景</button>':'')+'<h2>'+esc(title)+'</h2><samp>'+(record&&!record.w.collection?'<a href="'+sampleURL(ref)+'" target="_blank" rel="noopener noreferrer">'+esc(credit)+' ↗</a>':esc(credit))+'</samp>'+row(btn('rename','工程资料')+btn('example','示例库'))+btn('wholeTier','整栋换材质 · 导出全套','whole'))+
   block('建筑概览',kv('构件总数',n+' / 2,000')+'<div class="bar"><div style="width:'+Math.min(n/20,100)+'%"></div></div>'+kv('结构类型',uniq(E().map(e=>e.structure)).length)+kv('本机模型匹配',used+' / '+n)+kv('有本机材质数据',E().filter(e=>{const m=view.model(e);return m.startsWith('@skin/')?skins.hasMaterial(m):view.surfaces.definitions(m).some(x=>x.d)}).length+' / '+n)+kv('对位点',jumps().length)+kv('锁定底图',locked.size)+(looks?.total?kv('已匹配皮肤',looks.resolved+' / '+looks.total)+kv('装饰箱',looks.boxes+' 件')+btn('skShow',skins.enabled?'查看原建筑与箱体':'恢复显示皮肤','whole'):'<p>按 K 打开本机皮肤库，按 L 调整材质与光照。温室保持原样。</p>'))+
+  (looks?.total?skinLocations():'')+
   (showroom?block('独立试摆',note('单击装饰换变体，按 B 继续摆同款。按 K 打开皮肤库。这里的改动单独保存，不影响常用工程。')+btn('skRestart','恢复初始庭院 · 可撤销','whole')):'')+
   block('常用构件',tally(false,5)+btn('more','查看完整清单','whole'))+
   block('工程操作',row(btn('all','全选可见')+btn('unlock','解锁全部'))+btn('layer','叠加另一个模板','whole')))
   if($('skShow'))on('skShow',showLooks)
+  if($('skinLocations'))on('skinLocations',event=>{
+   const pick=event.target.closest('[data-skin-at]')
+   if(!pick)return
+   if(!skins.enabled){skins.enabled=true;rebuild()}
+   const i=Number(pick.dataset.skinAt)
+   choose([i])
+   view.frameView('iso',new Set([i]),null,2.2)
+  })
   if($('pic'))on('pic',()=>split(!is('compare')))
   if($('skRestart'))on('skRestart',()=>{
    const demo=garden(skins.lib)

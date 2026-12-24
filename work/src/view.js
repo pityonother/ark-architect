@@ -69,6 +69,7 @@ export class View{
   this.ortho.left=-this.ortho.top*this.aspect;this.ortho.right=-this.ortho.left;this.ortho.updateProjectionMatrix();this.draw()
  }
  render(){
+  this.appearances?.fx?.update(this.cam,()=>this.draw(),!(this.motion?.scale<1))
   if(this.motion?.scale<1||this.surfaces.preset!=='night'||!this.surfaces.quality||this.wire||this.pieceColors||!this.r.extensions.has('EXT_color_buffer_float')){
    this.r.render(this.scene,this.cam);return
   }
@@ -246,6 +247,7 @@ export class View{
     o.setColorAt(j,row.col)
    });this.group.add(o)
   }
+  this.appearances?.effectsForScene?.()
   const center=this.bounds.getCenter(new T.Vector3()),d=Math.max(2000,this.bounds.getSize(new T.Vector3()).length()*.8)
   this.grid.position.set(Math.round(center.x/300)*300,this.bounds.isEmpty()?0:this.bounds.min.y-2,Math.round(center.z/300)*300)
   this.floor.position.copy(this.grid.position);this.floor.position.y-=1

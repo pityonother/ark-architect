@@ -100,9 +100,45 @@ def shrink(worker,v,tri,g,n,uv,limit):
         i+=len(rest);j+=len(edges)
     return np.concatenate(xyz),np.concatenate(idx),groups,np.concatenate(nn),np.concatenate(u)
 
+def flower_cards(stem,base):
+    """Thin genuine Nanite flower cards, keeping paired triangles and their UVs.
+    Sampling triangles independently destroys these disconnected flowers.
+    """
+    v,idx,groups,n,uv=base
+    rows=np.fromfile(stem.with_suffix('.verts'),'<f4').reshape(-1,8)
+    faces=np.fromfile(stem.with_suffix('.tris'),'<u4').reshape(-1,6)
+    if (len(rows)!=4*len(faces) or len(faces)!=162616 or faces.max()>=len(rows) or
+            not np.isfinite(rows).all() or len(groups)!=1 or groups[0][2]!=0):
+        raise ValueError('unexpected pink tree topology')
+    if not np.all(np.sum(np.diff(np.sort(faces,axis=1),axis=1)!=0,axis=1)==3):
+        raise ValueError('incomplete flower cards')
+    # The original cluster order is spatial. Keep one complete card per
+    # run of 12, and the cards at the six extremes of the canopy.
+    xyz=rows[:,:3]
+    lo=xyz.min(axis=0);hi=xyz.max(axis=0)
+    ends=np.r_[xyz.argmin(0),xyz.argmax(0)]
+    edge=np.flatnonzero(np.isin(faces,ends).any(1))
+    selected=np.union1d(np.arange(5,len(faces),12),edge)
+    cards=faces[selected]
+    # Compact each quad without depending on the winding or the diagonal.
+    unique=np.sort(cards,axis=1)
+    unique=unique[np.diff(unique,axis=1,prepend=-1)!=0].reshape(-1,4)
+    batch=rows[unique]
+    pos=batch[:,:,:3]
+    center=pos.mean(axis=1,keepdims=True)
+    # Compensate for the lower density without growing the source envelope.
+    pos=np.clip(center+(pos-center)*3.1,lo,hi)
+    indices=(cards[:,:,None]==unique[:,None,:]).argmax(axis=2)
+    indices+=len(v)+4*np.arange(len(cards))[:,None]
+    groups.append([len(idx),indices.size,1])
+    meta=dict(kind='nanite-cards',sourceCards=len(faces),cards=len(cards))
+    return (np.vstack((v,pos.reshape(-1,3))),np.r_[idx,indices.ravel()],groups,
+            np.vstack((n,batch[:,:,3:6].reshape(-1,3))),np.vstack((uv,batch[:,:,6:8].reshape(-1,2)))),meta
+
 def pack(cache,worker,p,limit):
     k=cache.path('shape',p)
-    revision=4 if worker.keep_outline else 3
+    flowers=p=='/Trees/vegetation/arbrefleuri/rose/rose' and cache.ver.get('Trees')=='9404131'
+    revision=5 if flowers else 4 if worker.keep_outline else 3
     out=k.with_suffix('.gz')
     if k.is_file() and out.is_file():
         item=read(k)
@@ -110,7 +146,9 @@ def pack(cache,worker,p,limit):
     if not hasattr(cache,'padded'):cache.padded={}
     v,tri,gi,n,uv,mats=model(cache,p)
     raw=len(tri)
-    v,idx,groups,n,uv=shrink(worker,v,tri,gi,n,uv,limit)
+    base=shrink(worker,v,tri,gi,n,uv,limit)
+    if flowers:base,foliage=flower_cards(cache.path('mesh',p),base)
+    v,idx,groups,n,uv=base
     lo=v.min(0);hi=v.max(0)
     if not np.isfinite(v).all() or np.any(hi-lo>200000) or max(hi-lo)<.01:raise ValueError('invalid bounds')
     pos=np.rint(np.clip((v-lo)/np.maximum(.0001,hi-lo),0,1)*65535).astype('<u2')
@@ -120,6 +158,7 @@ def pack(cache,worker,p,limit):
     blob=pos.tobytes()+coords.tobytes()+idx.tobytes()+directions.tobytes()
     key=k.stem
     meta=dict(key=key,vertices=len(v),indices=len(idx),bounds=[round(float(x),5)for x in (*lo,*hi)],groups=groups,mats=mats,source=raw,budget=limit,generator=revision)
+    if flowers:meta['foliage']=foliage
     if p in cache.padded:meta["boundsMargin"]=cache.padded[p]
     k.parent.mkdir(exist_ok=True)
     tmp=k.with_suffix('.part')

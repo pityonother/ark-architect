@@ -19,7 +19,13 @@ OodleHelper.Initialize(new OodleDotNet.Oodle(oodle));
 var archives=new List<string>{Path.Combine(game,@"Content\Paks\global.utoc")};
 var inventory=new Dictionary<string,Install>(StringComparer.OrdinalIgnoreCase);
 var skipped=new List<string>();
-foreach(var dir in Directory.GetDirectories(mods).OrderBy(x=>x)){
+// A separate private cache keeps preview-only downloads out of the game.
+// When the same ID exists in the game, always use that installation.
+var extras=Path.GetFullPath(Environment.GetEnvironmentVariable("ASA_STUDIO_MODS")??"../local-data/curseforge/83374");
+var installed=Directory.GetDirectories(mods);
+var installedIds=installed.Select(d=>Path.GetFileName(d).Split('_')[0]).ToHashSet();
+var local=Directory.Exists(extras)?Directory.GetDirectories(extras).Where(d=>!installedIds.Contains(Path.GetFileName(d).Split('_')[0])):[];
+foreach(var dir in installed.Concat(local).OrderBy(x=>x)){
     var m=Regex.Match(Path.GetFileName(dir),@"^(\d+)_(\d+)$");
     if(!m.Success)continue;
     int id=int.Parse(m.Groups[1].Value);string version=m.Groups[2].Value;
@@ -93,6 +99,23 @@ void Discover(){
                            var json=JObject.FromObject(bp);
                            row["base"]=json["Template"]?["ObjectPath"];
                            row["props"]=json["Properties"]; read++;
+                           // SingleSwap keeps VRT 0 on the default component.
+                           // Follow only an export from this same skin package.
+                           if(name=="Trees" && row["props"]?["SkinVariants"] is JArray &&
+                              (string?)row["props"]?["MyStaticMesh"]?["ObjectPath"] is string reference){
+                               var parts=reference.Split('.',2);
+                               if(parts.Length==2 && parts[0]==skin.Split('.')[0] &&
+                                  int.TryParse(parts[1],out var index) && index>=0 &&
+                                  p.Files.TryGetValue(Resolve(skin)!,out var file)){
+                                   var pkg=p.LoadPackage(file);
+                                   if(index<pkg.ExportMapLength && pkg.GetExport(index) is {} component){
+                                       var mesh=JObject.FromObject(component);
+                                       if((string?)mesh["Type"]=="StaticMeshComponent" &&
+                                          (string?)mesh["Outer"]?["ObjectPath"]==parts[0]+"."+pkg.GetExportIndex("Default__"+Path.GetFileNameWithoutExtension(file.Path)+"_C",StringComparison.Ordinal))
+                                           row["defaultComponent"]=mesh["Properties"];
+                                   }
+                               }
+                           }
                         }
                     }catch(Exception ex){row["readError"]=ex.GetType().Name;}
                     records.Add(row);
@@ -127,6 +150,18 @@ void Collect(string setName){
             if(key==null||!p.Files.TryGetValue(key,out var data)){misses[spec]="not-in-installed-pack";continue;}
             var rel=CachePath(kind,spec);
             var meta=Path.Combine(root,rel+".json");
+            // This revision's one fallback LOD contains only the trunk. Its
+            // second material is present exclusively on the streamed pages.
+            if(kind=="mesh" && spec=="/Trees/vegetation/arbrefleuri/rose/rose" &&
+               inventory["Trees"].Version=="9404131"){
+                var stem=Path.Combine(root,rel);
+                if(!File.Exists(stem+".verts") || !File.Exists(stem+".tris")){
+                    Directory.CreateDirectory(Path.GetDirectoryName(stem)!);
+                    if(data.Size>2*1024*1024 || !p.Files.TryGetValue(Path.ChangeExtension(key,".ubulk"),out var bulk) ||
+                       bulk.Size>64*1024*1024)throw new InvalidDataException("Missing flower pages in "+spec);
+                    FlowerMesh.Collect(p.LoadPackage(data),new VersionContainer(versionId),data.Read(),bulk.Read(),stem);
+                }
+            }
             if(File.Exists(meta)&& (kind=="material"||File.Exists(Path.Combine(root,rel+".dat")))){count++;continue;}
             if(data.Size>128*1024*1024){misses[spec]="large";continue;}
             try{

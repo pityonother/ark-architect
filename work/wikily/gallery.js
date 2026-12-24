@@ -53,7 +53,8 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
    refMap.set(token(w,f),{w,f})
    tags.push(f.name,f.creator,...f.materials)
    if(local(w))tags.push('长情群分享',...w.aliases,...f.pack,...f.providers,
-    f.boxes?'装饰箱':'',f.official?'官方 内置皮肤':'',f.external?'外部皮肤 模组':'')
+    f.boxes?'装饰箱':'',f.official?'官方 内置皮肤':'',f.external?'外部皮肤 模组':'',
+    f.bse?'BSE 外观变换':'',f.matched<f.skins?'待补皮肤':'')
   }
   searchable.set(w.id,norm(tags.join(' ')))
  }
@@ -232,6 +233,7 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
    versions.map(r=>option(r.id,r.target+(r.fix?.mode==='full'?' · 已调序':r.fix?.mode==='phase'?' · 分段':r.fix?.mode==='limit'?' · 超长分段':''))).join('')+'</select></div>'+
    '<small id="wkBuildState" role="status"></small><div><button id="wkBuildOpen">编辑此版</button><button id="wkBuildSave">下载施工版</button></div></div>':''
   const statusLine=local(w)?[f.skins?'皮肤预览匹配 '+fmt(f.matched)+' / '+fmt(f.skins)+' 件':'基础建筑',
+   f.bse?'BSE 变换 '+fmt(f.bseMatched)+' / '+fmt(f.bse)+' 件':'',
    f.boxes?'装饰箱 '+fmt(f.boxes)+' 件':'',f.official?'内置外观 '+f.pack.join(' / '):'',f.providers.length?'来源 Mod '+f.providers.join('、'):'',
    f.stale?'保留 '+fmt(f.stale)+' 条仅含参数的记录':''].filter(Boolean).join(' · '):mix?[mix.from?(mix.left?'优先':'自动统一为')+mix.level:mix.level||'基础版',
    '可换 '+fmt(mix.count)+' 件',mix.green?'温室 '+fmt(mix.green)+' 件':'',mix.other?'其他保留 '+fmt(mix.other)+' 件':''].filter(Boolean).join(' · '):''
@@ -239,6 +241,8 @@ export function createGallery({esc,decode,presets,quick,hasSite,open,append,high
    (f.n>2000?'<div class="wkAlert">这份原件超过 2,000 件，建议在「地形 → 分段」拆分后再导出。</div>':'')+
    (f.hit<f.n?'<div class="wkAlert">'+fmt(f.n-f.hit)+' 件使用占位模型，原始数据已保留。</div>':'')+
    (statusLine?'<div class="wkTier">'+esc(statusLine)+'</div>':'')+
+   (local(w)&&Object.keys(f.missing||{}).length?'<div class="wkAlert">暂用原建筑 · '+
+    Object.entries(f.missing).map(([id,n])=>'Mod '+esc(id)+'（'+fmt(n)+' 件）').join('、')+'</div>':'')+
    '<div id="wkSourceHint" class="wkMuted">使用基础建筑，保留染色。'+(mix?.from?'打开后可撤销一次恢复原搭配。':'')+'保存原件可备份作者文件。</div>'+
    (many?'<p class="wkMuted">每次打开一份。叠加时保留各自坐标，请核对位置与朝向。</p>':'')+
    (f.aliases>1?'<p class="wkMuted">'+f.aliases+(local(w)?' 份原件':' 个链接')+'内容相同，已合并展示。</p>':''):''

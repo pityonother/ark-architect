@@ -3,6 +3,7 @@
 import {makeEntry} from '../exchange/exchange.js'
 import {hasSkin,baseEntry,isProtected} from '../exchange/base.js'
 import {identify,payload} from './presets.js'
+import {parameters,proxy} from './parameters.js'
 
 export const boxTags=['DecorBox_Small','DecorBox_Medium','DecorBox_Large']
 export const sizes=['小型','中型','大型']
@@ -49,6 +50,12 @@ export class Library{
    paths.sort((a,b)=>rank(a)-rank(b))
   }
   this.skins=new Map(this.sets.map((s,i)=>[regKey({skin:s.skin,skinId:s.id,skinVariant:s.cid}),i]))
+  this.proxySets=new Map()
+  this.sets.forEach((s,i)=>{
+   if(!s.id)return
+   const k=s.id+'|'+s.cid
+   this.proxySets.set(k,this.proxySets.has(k)?null:i)
+  })
   this.keys=new Map()
   this.groups=new Map()
   this.byTag=new Map()
@@ -94,13 +101,20 @@ export class Library{
  protected(e){return !e||isProtected(e.structure,this.db[e.structure])}
  can(a,e){return !!a&&!a.readOnly&&!this.protected(e)&&norm(this.tag(e))===a.family}
  observedCount(e){return this.observed.get(identify(e))||0}
- resolve(e){
+ preview(e){
   if(!e?.skin||e.skin==='None'||this.protected(e))return
-  const s=this.skins.get(regKey(e));if(s==null||identify(e)==null)return
-  const str=e.skinData.stringParams[0]
-  if(str!==undefined&&!/^VRT\^\d+$/.test(str))return
-  return this.keys.get(s+'|'+norm(this.tag(e))+'|'+(str?Number(str.slice(4)):0))
+  const generic=e.skin===proxy&&e.skinId>0
+  const s=generic?this.proxySets.get(e.skinId+'|'+e.skinVariant):this.skins.get(regKey(e))
+  if(s==null)return
+  const set=this.sets[s]
+  let params=parameters(e,set)
+  // The observed, zero-valued stock short door has a float payload.
+  if(!params&&e.skinId===0&&e.skinData?.floatParams?.length&&identify(e)!=null)params={variant:0}
+  if(!params)return
+  const look=this.keys.get(s+'|'+norm(this.tag(e))+'|'+params.variant)
+  if(look)return {look,set,generic,...params}
  }
+ resolve(e){return this.preview(e)?.look}
  quality(a){return quality(this.cat,a)}
  glass(a){
   const cat=this.cat,s=this.sets[a.s]
@@ -120,7 +134,16 @@ export class Library{
    if(!changeBox||!this.box(e)||!a.decor||!this.matches(a))throw Error('皮肤与当前建筑类型不匹配')
    e={...e,structure:this.paths(a)[0]}
   }
-  if(this.resolve(e)===a)return e
+  const current=this.preview(e)
+  if(current?.look===a)return e
+  // Only switch the VRT field within a family. A BSE setting belongs to the
+  // instance, not to the catalog card, and may precede the variant on disk.
+  if(current?.look.s===a.s&&e.skinData.stringParams.some(x=>!x.startsWith('VRT^'))){
+   const strings=e.skinData.stringParams.slice(),i=strings.findIndex(x=>x.startsWith('VRT^'))
+   if(i>=0)strings[i]='VRT^'+a.n
+   else if(a.n)strings.push('VRT^'+a.n)
+   return {...e,skinData:{...e.skinData,stringParams:strings}}
+  }
   const s=this.sets[a.s],next={...e,skin:s.skin,skinId:s.id,skinVariant:s.cid,
    skinData:{...makeEntry('').skinData,stringParams:a.n?['VRT^'+a.n]:[]}}
   // Prefer an observed wire representation (including explicit VRT^0).
@@ -149,7 +172,9 @@ export class Library{
   let total=0,resolved=0,known=0,boxes=0
   for(const e of entries){
    if(this.box(e))boxes++
-   if(!hasSkin(e)||this.protected(e))continue
+   // A handful of records retain a series or settings after the player
+   // removes the skin. Keep their bytes without counting an active look.
+   if(!e.skin||e.skin==='None'||this.protected(e))continue
    total++
    if(this.resolve(e)){resolved++;if(this.observedCount(e))known++}
   }

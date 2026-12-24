@@ -4,6 +4,7 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {worldMatrix} from '../src/view.js'
 import {environment} from '../src/surface.js'
 import {Library} from './library.js'
+import {SkinEffects} from './effects.js'
 import {hasSkin} from '../exchange/base.js'
 import {palette} from '../paint/paint.js'
 const skinDyes=typeof __ARK_SKIN_DYES__==='undefined'?{}:__ARK_SKIN_DYES__
@@ -31,10 +32,22 @@ export function facing(p,n,idx,first=0,end=idx.length){
 // cooked sets supply only one leaf. Never duplicate an already full-width
 // assembly, and never add the reflected leaf to the hammer entry list.
 export function drawParts(cat,a){
+ if(a.baked)return a.parts
  const set=cat.sets[a.s]
+ if(set?.plugin==='AstraeosStructures_CustomCosmetic'&&set.id===1183089&&
+    String(set.version)==='9416108'&&a.n===0&&a.parts.length===1){
+  // The registration describes one leaf, offset from the centre of
+  // the closed doorway. Mirror only these measured, one-leaf meshes.
+  const [k,p,mat]=a.parts[0],{name,bounds:b}=cat.models[k]
+  const half=a.tag==='Gate'&&set.cid===1&&name==='GREEK GATE SMALL SM GREEK GATE'?100:
+   a.tag==='Door_Double'&&set.cid===2&&name==='GREEK DOORS SM GREEK DoorWall V2'?50:0
+  if(half&&Math.abs(p[7]-half)<.01&&p[5]<0&&Math.abs(b[1]+b[4])<1&&
+     Math.abs((b[4]-b[1])/2-half)<6)
+   return [a.parts[0],[k,p.map((v,i)=>i>=4&&i<=7?-v:v),mat]]
+ }
  if(set?.plugin!=='DollhouseDeluxe')return a.parts
  const verified=cat.schema===2&&Number(set.id)===1375642&&String(set.version)==='9404233'
- if(verified&&a.tag==='DecorBox_Small'&&[48119,48121].includes(Number(set.cid))){
+ if(!cat.boxCorrector&&verified&&a.tag==='DecorBox_Small'&&[48119,48121].includes(Number(set.cid))){
   // Schema 2 baked the box shell's local Z scale into the skin mount.
   // At -90 degrees of pitch that is row X, including its translation.
   // In PIE the skin root is independent of the hidden box mesh.
@@ -118,6 +131,33 @@ function limited(cache,k,init,limit){
  return x
 }
 export const alias=a=>'@skin/'+a.id
+const radians=Math.PI/180
+function attachment(box,pivot,offset,scale,flip){
+ const [x,y,z,pitch,yaw,roll]=pivot
+ const [rx,ry,rz]=offset
+ const rotation=(x,y,z)=>new T.Matrix4().makeRotationFromEuler(new T.Euler(-x*radians,-y*radians,z*radians,'ZYX'))
+ const root=rotation(roll,pitch,yaw).multiply(rotation(rx,ry,rz))
+ root.scale(new T.Vector3(...flip).multiplyScalar(scale)).setPosition(x,y,z)
+ if(box)root.premultiply(new T.Matrix4().makeRotationY(Math.PI/2))
+ return root
+}
+// Change only the skin root, never the host or its collision. Baking once per
+// distinct visual state also fixes mirrored normals, picking and instancing.
+export function transformParts(parts,look,bse){
+ const pivot=look.pivot||[0,0,0,0,0,0]
+ const original=attachment(look.decor,pivot,[0,0,0],1,[1,1,1])
+ const changed=attachment(look.decor,pivot,bse.rotation,bse.scale,bse.flip)
+ const delta=changed.multiply(original.invert())
+ return parts.map(([key,mat,slots])=>{
+  const xf=new T.Matrix4().set(...mat,0,0,0,1).premultiply(delta)
+  return [key,xf.transpose().toArray().slice(0,12),slots]
+ })
+}
+export function effectKey({bse,opacity}){
+ const xf=bse&&(bse.scale!==1||bse.axes.length||bse.rotation.some(Boolean))
+ if(!xf&&opacity==null)return ''
+ return '~'+(xf?[bse.scale,...bse.rotation,...bse.flip].join(','):'')+'~'+(opacity??'')
+}
 export class Appearances{
  constructor(view){
   this.view=view;this.enabled=true;this.geos=new Map();this.textures=new Map();this.thumbs=new Map()
@@ -135,16 +175,41 @@ export class Appearances{
  }
  model(e){
   if(!this.enabled||!e.skin||e.skin==='None'||!hasSkin(e))return e.structure
-  const a=this.lib?.resolve(e)
-  return a?alias(a):e.structure
+  const preview=this.lib?.preview(e)
+  return preview?alias(preview.look)+effectKey(preview):e.structure
  }
- item(path){return this.lib.looks[Number(path.slice(6))]}
+ item(path){
+  const id=path.slice(6),direct=this.lib.looks[id]
+  if(direct)return direct
+  return limited(this.instances??=new Map(),id,()=>{
+   const [base,encoded,opacity]=id.split('~'),a=this.lib.looks[base]
+   let parts=drawParts(this.lib.cat,a)
+   if(encoded){
+    const [scale,x,y,z,...flip]=encoded.split(',').map(Number)
+    parts=transformParts(parts,a,{scale,rotation:[x,y,z],flip})
+   }
+   return {...a,id,baked:true,parts,opacity:opacity?Number(opacity):undefined}
+  },256)
+ }
  renderedParts(path){return drawParts(this.lib.cat,this.item(path))}
+ effectsForScene(){
+  const view=this.view
+  this.fx??=new SkinEffects(this,view.scene)
+  this.fx.clear()
+  if(!this.enabled||view.wire||view.pieceColors||!view.surfaces.quality)return
+  for(const row of view.rows){
+   if(!row?.p.startsWith('@skin/'))continue
+   const look=this.item(row.p)
+   if(look.fx)this.fx.add(look,row.matrix,row.e.bIsFlipped,false,row.i)
+  }
+ }
  slots(path){
   const a=this.item(path),cat=this.lib.cat
-  return a.parts.flatMap(([id,,keys])=>[...new Set(cat.models[id].groups.map(g=>keys[g[2]]))].map(key=>({
-   mesh:cat.models[id].name,d:cat.materials[key]
-  })))
+  return a.parts.flatMap(([id,,keys])=>[...new Set(cat.models[id].groups.map(g=>g[2]))].map(slot=>{
+   const d=cat.materials[keys[slot]]
+   const min=d.alpha!==0&&slot===0&&/glass|clearwindow/i.test(d.name)?a.opacity??cat.sets[a.s].opacity:null
+   return {mesh:cat.models[id].name,d,min}
+  }))
  }
  hasMaterial(path){return this.slots(path).some(x=>x.d?.kind&&x.d.kind!=='plain')}
  geo(path,flipped){
@@ -169,7 +234,7 @@ export class Appearances{
   const a=this.item(path),cat=this.lib.cat,s=cat.sets[a.s]
   const dyes=skinDyes[s.plugin]
   const wire=!gallery&&this.view.wire,detail=gallery||(!wire&&!this.view.pieceColors&&this.view.surfaces.quality)
-  return drawParts(cat,a).flatMap(p=>p[2].map(k=>{
+  return drawParts(cat,a).flatMap(p=>p[2].map((k,slot)=>{
    const d=cat.materials[k]
    const mat=new T.MeshStandardMaterial({side:T.DoubleSide,metalness:detail?d.metal:0,roughness:detail?Math.max(.1,d.rough):.73,wireframe:!!wire})
    if(detail){
@@ -178,8 +243,8 @@ export class Appearances{
     const pane=/glass|clearwindow/i.test(d.name)
     if(d.color)mat.color.fromArray(d.color)
     else mat.color.setHex(mat.map?0xffffff:pane?0x9cdbe7:d.metal>.5?0x92a0a6:0xb1aaa0)
-    if(entry?.colors?.length&&dyes&&String(dyes.version)===String(s.version)){
-     const slot=dyes.slots[d.name],id=entry.colors[slot]
+    if(entry?.colors?.length){
+     const slot=d.dyeSlot??(dyes&&String(dyes.version)===String(s.version)?dyes.slots[d.name]:undefined),id=entry.colors[slot]
      if(Number.isInteger(slot)&&id&&palette[id])mat.color.fromArray(palette[id].linear)
     }
     if(d.emissive||d.lit||/emissive|neon/i.test(d.name)){
@@ -188,8 +253,23 @@ export class Appearances{
      mat.emissiveIntensity=gallery?1:Math.max(.01,this.view.surfaces.glow)
     }
     if(d.mask&&mat.map)mat.alphaTest=.32
+    if(mat.map&&a.fx?.some(f=>f.kind==='lamp'&&a.parts[f.part]===p)){
+     mat.emissive.setRGB(1,.46,.14)
+     mat.emissiveMap=mat.map
+     mat.userData.emit=.72
+     mat.emissiveIntensity=.72*(gallery?1:this.view.surfaces.glow)
+    }
     if(pane){mat.userData.glass=true;mat.roughness=.14}
     mat.opacity=d.alpha===0?0:pane&&s.opacity!=null?Math.min(1,Math.max(.05,s.opacity)):d.alpha??1
+    if(pane&&slot===0&&a.opacity!=null&&d.alpha!==0)mat.opacity=a.opacity
+    if(pane&&/^MIC_ClearGlass/.test(d.name)&&mat.opacity>0&&mat.opacity<1){
+     // OpacityMin is the face-on value. Approximate the grazing-angle
+     // reflection in this viewer without altering other panels' materials.
+     mat.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
+       'diffuseColor.a += (1.0-diffuseColor.a)*0.55*pow(1.0-clamp(abs(dot(normal,normalize(vViewPosition))),0.0,1.0),4.0);\n#include <opaque_fragment>')
+     }
+    }
    }
    if(locked)mat.opacity*=.52
    if(mat.opacity<1){mat.transparent=true;mat.depthWrite=false;mat.forceSinglePass=true}
@@ -231,6 +311,7 @@ export class Stage{
   }
  }
  clear(){
+  this.fx?.clear();this.fx=null
   for(const obj of this.group.children)dispose(obj)
   this.group.clear()
   this.active=null
@@ -256,6 +337,11 @@ export class Stage{
   const obj=new T.Mesh(g,m)
   obj.matrixAutoUpdate=false;obj.matrix.copy(basis)
   this.group.add(obj)
+  if(a.fx){
+   this.fx=new SkinEffects(this.assets,this.group)
+   this.fx.clear()
+   this.fx.add(a,basis,false,true)
+  }
   const bounds=g.boundingBox.clone().applyMatrix4(basis)
   this.dim=bounds.getSize(new T.Vector3())
   if(box&&a.decor){
@@ -269,7 +355,7 @@ export class Stage{
   this.bounds=bounds
   this.group.position.copy(bounds.getCenter(new T.Vector3())).negate()
   this.fit()
-  this.ready=Promise.all(m.flatMap(q=>[q.map,q.emissiveMap,q.roughnessMap].map(t=>t?.userData.ready)))
+  this.ready=Promise.all(m.flatMap(q=>[q.map,q.emissiveMap,q.roughnessMap].map(t=>t?.userData.ready)).concat(this.fx?.ready||[]))
   return this.ready
  }
  fit(){
@@ -296,7 +382,10 @@ export class Stage{
   if(this.interactive)this.draw()
  }
  draw(){
-  if(this.active&&this.r.domElement.width)this.r.render(this.scene,this.cam)
+  if(this.active&&this.r.domElement.width){
+   this.fx?.update(this.cam,()=>this.draw(),this.interactive&&this.r.domElement.clientWidth>0)
+   this.r.render(this.scene,this.cam)
+  }
  }
  async show(a,box=false){
   const request=this.request=(this.request||0)+1
