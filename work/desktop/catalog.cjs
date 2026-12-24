@@ -93,8 +93,9 @@ try{
   area(key,'map-'+key,'foliage-'+key,'scenery-'+key)
  }
  metrics.areas=Object.keys(data.atlas.areas)
- let cat
- skins.pack((id,bytes,mime)=>{store(id,bytes,mime);if(id==='skin-catalog')cat=JSON.parse(z.gunzipSync(bytes))})
+ const cat=require('./skin_regions.cjs')(cb=>skins.pack(cb),store)
+ metrics.skinMaps=[...keys.keys()].filter(k=>k.startsWith('skin-t-')).length
+ data.skinStats.maps=metrics.skinMaps
  const lib=new Library(cat,catalog.classes)
  const plugins=new Set()
  cat.sets.forEach((s,i)=>{

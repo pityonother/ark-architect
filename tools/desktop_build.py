@@ -149,7 +149,9 @@ def main():
     if args.refresh and args.from_library:parser.error('Choose either --refresh or --from-library')
     if args.reuse_host and args.library_only:parser.error('--reuse-host makes a client update, choose one mode')
     if (args.library_only or args.reuse_host) and not (LIVE/EXE).is_file():parser.error('No previous desktop installation')
-    if args.refresh:call(sys.executable,'-B','skins/rebuild.py','--catalog-only',cwd=WORK)
+    if args.refresh:
+        call(sys.executable,'-B','skins/rebuild.py','--catalog-only',cwd=WORK)
+        call(sys.executable,'-B','skins/frontier_colors.py',cwd=WORK)
     OUT.mkdir(parents=True,exist_ok=True)
     lib=library(args.thumbnails or args.refresh,args.from_library)
     if args.verify_v1:print('V1',verify(lib,ROOT/'outputs/ARK-Architect.html')['v1'])

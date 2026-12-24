@@ -30,7 +30,7 @@ export async function share(api,{view,project,skins}){
      cat.models[key]=lib.models[key]
      for(const slot of slots){
       const d=cat.materials[slot]=lib.materials[slot]
-      for(const v of [d.map,d.orm,d.lit])if(v)files.add('skin-t-'+v)
+      for(const v of [d.map,d.orm,d.lit,d.regions?.mask])if(v)files.add('skin-t-'+v)
      }
     }
    }

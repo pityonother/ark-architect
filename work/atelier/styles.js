@@ -72,14 +72,19 @@ export function partsFor(entry,lib){
   return allowedSlots(entry).map(slot=>({slot,role:role(tag,slot,'',false,0),
    material:lib.db[entry.structure]?.material||'基础建筑'}))
  }
- if(isGlass(a,lib))return []
+ const regional=lib.sets[a.s]?.plugin==='DevKit/Frontier'
+ if(!regional&&isGlass(a,lib))return []
  const slots=new Map(),allowed=allowedSlots(entry)
  for(const [id,,keys] of a.parts){
   for(const [,,idx] of lib.cat.models[id].groups){
-   const m=lib.cat.materials[keys[idx]],slot=m?.dyeSlot
-   if(!m||m.alpha===0||!Number.isInteger(slot)||!allowed.includes(slot))continue
-   if(!slots.has(slot))slots.set(slot,new Set())
-   slots.get(slot).add(m.name)
+   const m=lib.cat.materials[keys[idx]]
+   if(!m||m.alpha===0)continue
+   const visible=regional&&lib.cat.models[id].dyeUV?m.regions?.slots:[m.dyeSlot]
+   for(const slot of visible||[]){
+    if(!Number.isInteger(slot)||!allowed.includes(slot))continue
+    if(!slots.has(slot))slots.set(slot,new Set())
+    slots.get(slot).add(m.name)
+   }
   }
  }
  return [...slots].sort(([x],[y])=>x-y).map(([slot,names])=>{

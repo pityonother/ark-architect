@@ -12,17 +12,24 @@ module.exports=function appendGroup(options){
  const root=path.resolve(__dirname,'../../local-data/collections/changqing')
  if(!fs.existsSync(root))return
  const source=appendCollection(options,root,'changqing')
- for(const kind of ['restored','completed']){
+ let completedIndex
+ for(const kind of ['restored','completed','video']){
   const folder=root+'-'+kind
-  if(fs.existsSync(path.join(folder,'index.json')))appendCollection(options,folder,kind,source)
+  if(!fs.existsSync(path.join(folder,'index.json')))continue
+  const digest=appendCollection(options,folder,kind,source,completedIndex)
+  if(kind==='completed')completedIndex=digest
  }
 }
 
-function appendCollection({wk,levels,store,catalog,meshes,lib},root,collection,source){
+function appendCollection({wk,levels,store,catalog,meshes,lib},root,collection,source,completedIndex){
  const manifest=fs.readFileSync(path.join(root,'index.json'))
- const {items,source:parent}=JSON.parse(manifest)
- const restored=collection!=='changqing',completed=collection==='completed'
- if(restored)assert.equal(parent,source,'补全版与当前原件库不符')
+ const {items,source:origin,parent}=JSON.parse(manifest)
+ const restored=collection!=='changqing',completed=collection==='completed',video=collection==='video'
+ if(restored)assert.equal(origin,source,'补全版与当前原件库不符')
+ if(video){
+  assert(completedIndex,'原片配色缺少全套补肤库')
+  assert.equal(parent,completedIndex,'原片配色与当前全套补肤库不符')
+ }
  const overlay=path.join(root,'covers','index.json')
  const covers=fs.existsSync(overlay)?JSON.parse(fs.readFileSync(overlay)):null
  const photos=covers?.source===sha(manifest)?covers.images:{}
@@ -39,7 +46,7 @@ function appendCollection({wk,levels,store,catalog,meshes,lib},root,collection,s
  wk.labels.modLooks='外部皮肤'
  wk.labels.plain='基础建筑'
  for(const {native,hash,image,aliases,from} of items){
-  const id=(completed?'cp-':restored?'rs-':'cq-')+native.slice(0,10)
+  const id=(video?'vd-':completed?'cp-':restored?'rs-':'cq-')+native.slice(0,10)
   if(names.has(id))throw Error('Duplicate sample ID '+id)
   names.add(id)
   const raw=read(native,'.template',native),bytes=read(native,'.json',hash)
@@ -75,13 +82,20 @@ function appendCollection({wk,levels,store,catalog,meshes,lib},root,collection,s
    category:'other',label:external?'modLooks':official?'pack':'plain',date:'',downloads:0,likes:0,mode:'',
    mods:[],n,listed:n,sourceCount:aliases.length,failed:0,files:[file]}
   if(restored){
-   if(completed){
+   if(completed||video){
     assert(preview,'缺少补肤预览图 '+t.name)
     assert.equal(stats.resolved,from.count+from.originalCount,'本机皮肤可见数量有变 '+t.name)
     assert.equal(stats.resolved+from.protected+from.unsupported,n)
     assert.equal(from.count,from.exact+from.inferred)
    }
-   for(const key of completed?[from.original]:[from.original,from.source])
+   if(video){
+    const previous=wk.items.find(w=>w.collection==='completed'&&w.files[0].native===from.parent)
+    assert(previous&&previous.from.original===from.original&&previous.n===n,'原片配色与来源模板不符 '+t.name)
+    assert(['原片对应','共用主体','待确认'].includes(from.status),'原片对照状态缺失 '+t.name)
+    for(const count of [from.colorCount,from.lookCount])
+     assert(Number.isInteger(count)&&count>=0&&count<=n,'原片配色构件计数异常 '+t.name)
+   }
+   for(const key of completed||video?[from.original]:[from.original,from.source])
     assert(wk.items.some(w=>w.collection==='changqing'&&w.files[0].native===key),'补全来源缺失')
    work.from=from
   }

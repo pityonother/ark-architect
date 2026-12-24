@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>长情建筑 · 原片与配色复核</title>
+<style>
+:root{color-scheme:dark;--green:#8ce6cb;--amber:#f3bf87;--dim:#a7bbc6;--rule:#324756;--panel:#14232f}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1640px;padding:38px 4% 64px;color:#f0f5f7;background:#0c161e;font:15px/1.65 "Microsoft YaHei UI",system-ui,sans-serif}
+header,nav,section,.links,.palette,.switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,section{justify-content:space-between}
+h1,h2,p{margin:0}
+h1{font-size:clamp(26px,3vw,38px);letter-spacing:.03em}
+h2{font-size:23px;line-height:1.5}
+header>div:first-child{padding:4px 0 12px}
+header small{letter-spacing:.17em;font-size:12px;color:var(--green)}
+header p,strong{color:#dfecf0;font-weight:500}
+p{color:var(--dim);margin-top:4px}
+nav{position:sticky;top:0;background:#142632f7;z-index:3;margin:20px 0 24px;padding:12px;border:1px solid var(--rule);border-radius:10px;backdrop-filter:blur(8px)}
+a{color:var(--green);text-decoration:none}
+a:hover{text-decoration:underline}
+nav a{padding:0 8px}
+button,select,.links a{background:#223745;color:#e9f0f3;font:inherit;padding:6px 13px;border-radius:7px;border:1px solid #375264;cursor:pointer;max-width:100%}
+select{min-width:22%;color:#fff}
+button:hover,select:hover,.links a:hover{border-color:var(--green);text-decoration:none}
+button[aria-pressed=true],.links a:first-child{color:#102622;background:var(--green);border-color:var(--green)}
+article{scroll-margin-top:82px;border:1px solid var(--rule);margin:0 0 26px;background:var(--panel);border-radius:12px;overflow:hidden}
+section,.data{padding:17px 23px}
+small{letter-spacing:.05em}
+.known{color:var(--green)}.guess{color:var(--amber)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#081018}
+[hidden]{display:none!important}
+figure{margin:0;position:relative}
+figure img{display:block;width:100%;height:auto;cursor:zoom-in}
+figcaption{position:absolute;top:10px;left:12px;background:#0b1621df;border-radius:5px;padding:4px 9px;font-size:13px;pointer-events:none}
+figure+figure figcaption{color:var(--green)}
+.palette{margin:14px 0 8px;color:#cfdae1;font-size:13px}
+.palette span{padding:4px 9px;border-radius:5px;background:#0f1b25}
+.palette i{vertical-align:-2px;border:1px solid #fff4;display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px}
+.links,.clips{margin-top:12px;font-size:14px}
+.clips a{display:inline-block}
+details{font-size:14px;margin-top:12px;padding-top:10px;border-top:1px solid var(--rule);color:var(--dim)}
+details p{margin:8px 0}
+summary{cursor:pointer}
+@media(max-width:860px){body{padding:14px}.pair{grid-template-columns:1fr}section,.data{padding:14px}nav{position:static}article{scroll-margin-top:12px}h2{font-size:19px}button,select{font-size:14px;padding:6px 10px}}
+</style>
+</head>
+<body>
+<header>
+<div><small>ARK ARCHITECT　/　长情群分享</small><h1>逐栋看皮肤与配色</h1></div>
+<div><strong>16 份模板　·　17,994 件建筑</strong><p>调整 @@TOTAL@@ 件，写入 @@REGIONS@@ 个染色区。</p></div>
+</header>
+<p>9 份能对应原片，2 份只确认共用主体，5 份按主题搭配。能认出作品不代表能认出每件皮肤。未拍到的室内、遮挡处和染料编号均为推配。</p>
+<p>左右都是工坊同机位渲染。切换视角可比较上版补肤和新副本，点图放大。原片镜头链接跳转到哔哩哔哩，时间点可与工坊角度略有差别。未在游戏或服务器测试。</p>
+<nav>
+<select id="jump" aria-label="定位建筑"><option value="">选择建筑</option></select>
+<select id="scope" aria-label="筛选依据"><option value="">全部依据</option><option>原片对应</option><option>共用主体</option><option>待确认</option></select>
+<button id="cut">全切换到剖面</button><button id="front">返回外观</button>
+<a href="逐件配色.json" download>逐件依据</a><a href="示例库.png" target="_blank">工坊入口</a>
+</nav>
+<main>@@CARDS@@</main>
+<script>
+const jump=document.getElementById('jump'), scope=document.getElementById('scope'),cards=[...document.querySelectorAll('article')]
+function view(card,key){
+ for(const btn of card.querySelectorAll('[data-shot]'))btn.setAttribute('aria-pressed',String(btn.dataset.shot===key))
+ for(const pic of card.querySelectorAll('[data-picture]'))pic.hidden=pic.dataset.picture!==key
+}
+for(const card of cards){
+ jump.add(new Option(card.querySelector('h2').textContent,card.id))
+ for(const btn of card.querySelectorAll('[data-shot]'))btn.onclick=()=>view(card,btn.dataset.shot)
+}
+document.getElementById('cut').onclick=()=>cards.forEach(card=>view(card,'inside'))
+document.getElementById('front').onclick=()=>cards.forEach(card=>view(card,card.querySelector('[data-shot]').dataset.shot))
+scope.onchange=()=>{
+ for(const card of cards)card.hidden=!card.querySelector('small').textContent.startsWith(scope.value)
+ jump.value=''
+ window.scrollTo(0,0)
+}
+jump.onchange=()=>{
+ if(!jump.value)return
+ const item=document.getElementById(jump.value)
+ if(item.hidden){scope.value='';cards.forEach(c=>c.hidden=false)}
+ item.scrollIntoView()
+}
+</script>
+</body></html>

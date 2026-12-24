@@ -7,6 +7,7 @@ import {Library} from './library.js'
 import {SkinEffects,configureFlowerMask} from './effects.js'
 import {hasSkin} from '../exchange/base.js'
 import {palette} from '../paint/paint.js'
+import {bindDye} from '../src/dye.js'
 const skinDyes=typeof __ARK_SKIN_DYES__==='undefined'?{}:__ARK_SKIN_DYES__
 
 const el=id=>document.getElementById('skin-'+id)
@@ -28,12 +29,44 @@ export function facing(p,n,idx,first=0,end=idx.length){
  }
  return weight?sum/weight:0
 }
+// Base_Wall_Large attaches a mesh to four children. A cosmetic may
+// register just the single wall on this class, or supply its own full
+// assembly. Repeat only a measured single-level sibling in local UE Z.
+const singleWalls=new WeakMap()
+function wallParts(cat,a,set){
+ if(a.parts.length!==1||!cat.looks)return a.parts
+ let siblings=singleWalls.get(cat)
+ if(!siblings){
+  siblings=new Map()
+  for(const x of cat.looks)if(x.tag==='Wall'&&!x.baked)siblings.set(x.s+'|'+x.n,x)
+  singleWalls.set(cat,siblings)
+ }
+ const wall=siblings.get(a.s+'|'+a.n)
+ if(wall?.parts.length!==1)return a.parts
+ const [k,p,mats]=a.parts[0],[key,q,slots]=wall.parts[0],b=cat.models[k]?.bounds
+ if(!b||k!==key||mats.length!==slots.length||mats.some((v,i)=>v!==slots[i])||
+    p.some((v,i)=>i!==11&&v!==q[i]))return a.parts
+ // Elven registers a lower pivot on its large-wall entry. Offset each
+ // child from the centred single-wall mount, not from that extra shift.
+ if(p[11]!==q[11]&&!(set?.plugin==='ElvenStructureSkins'&&p[11]-q[11]===-150))return a.parts
+ let height=0,center=q[11]
+ for(let i=0;i<3;i++){
+  height+=Math.abs(q[8+i])*(b[i+3]-b[i])
+  center+=q[8+i]*(b[i+3]+b[i])/2
+ }
+ if(!(height>=280&&height<=340&&Math.abs(center)<=10))return a.parts
+ return [-450,-150,150,450].map(z=>{
+  const m=q.slice();m[11]+=z
+  return [k,m,mats]
+ })
+}
 // PIE gives a double door two components facing opposite local Y. Some
 // cooked sets supply only one leaf. Never duplicate an already full-width
 // assembly, and never add the reflected leaf to the hammer entry list.
 export function drawParts(cat,a){
  if(a.baked)return a.parts
  const set=cat.sets[a.s]
+ if(a.tag==='Wall_Large')return wallParts(cat,a,set)
  if(set?.plugin==='AstraeosStructures_CustomCosmetic'&&set.id===1183089&&
     String(set.version)==='9416108'&&a.n===0&&a.parts.length===1){
   // The registration describes one leaf, offset from the centre of
@@ -71,12 +104,18 @@ export function geometry(cat,a,get,flip=false){
  let n=0,m=0
  for(const [key]of parts){n+=cat.models[key].vertices;m+=cat.models[key].indices}
  const pos=new Float32Array(3*n),normal=new Float32Array(3*n),uv=new Uint16Array(2*n),indices=new (n>=65536?Uint32Array:Uint16Array)(m)
+ const regionUv=parts.some(([k])=>cat.models[k].dyeUV)?new Uint16Array(2*n):null
  const vec=new T.Vector3(),axis=flip?-1:1
  let v=0,j=0,slot=0,missingNormals=0
  for(const [key,p,mat]of parts){
   const {vertices:count,indices:len,bounds:b,groups}=cat.models[key],raw=get(key)
   const wide=count>=65536,size=wide?4:2
-  if(raw.length!==13*count+size*len)throw Error('皮肤模型数据不完整')
+  const end=13*count+size*len,dyeUV=cat.models[key].dyeUV
+  if(raw.length!==end+(dyeUV?4*count:0))throw Error('皮肤模型数据不完整')
+  if(dyeUV){
+   // The signed byte normals can leave the second UV buffer unaligned.
+   new Uint8Array(regionUv.buffer,v*4,count*4).set(raw.subarray(end))
+  }
   const xyz=new Uint16Array(raw.buffer,raw.byteOffset,count*3)
   uv.set(new Uint16Array(raw.buffer,raw.byteOffset+count*6,count*2),v*2)
   const offset=raw.byteOffset+10*count
@@ -106,6 +145,7 @@ export function geometry(cat,a,get,flip=false){
  geo.setAttribute('position',new T.BufferAttribute(pos,3))
  geo.setAttribute('normal',new T.BufferAttribute(normal,3))
  geo.setAttribute('uv',new T.Float16BufferAttribute(uv,2))
+ if(regionUv)geo.setAttribute('uv1',new T.Float16BufferAttribute(regionUv,2))
  geo.setIndex(new T.BufferAttribute(indices,1))
  // Some uncooked foliage requests normal recomputation on build.
  // Only replace missing directions, leaving authored split normals intact.
@@ -261,7 +301,10 @@ export class Appearances{
     const pane=/glass|clearwindow/i.test(d.name)
     if(d.color)mat.color.fromArray(d.color)
     else mat.color.setHex(mat.map?0xffffff:pane?0x9cdbe7:d.metal>.5?0x92a0a6:0xb1aaa0)
-    if(entry?.colors?.length){
+    if(entry?.colors?.length&&d.regions&&cat.models[p[0]].dyeUV){
+     const regions=Array.from({length:6},(_,i)=>entry.colors[i]?palette[entry.colors[i]]?.linear:null)
+     bindDye(mat,d.regions,{uv1Offset:0},regions,(id,xy)=>this.texture(id,xy,true))
+    }else if(entry?.colors?.length){
      const slot=d.dyeSlot??(dyes&&String(dyes.version)===String(s.version)?dyes.slots[d.name]:undefined),id=entry.colors[slot]
      if(Number.isInteger(slot)&&id&&palette[id])mat.color.fromArray(palette[id].linear)
     }
