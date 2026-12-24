@@ -9,12 +9,16 @@ LIVE=ROOT/'outputs/ARK-Architect-V2'
 LIBS=STORE/'libraries'
 EXE='ARK Architect.exe'
 PROJECTS=OUT/'projects'
-WORKER=['DevKit/'+name+'.py' for name in ('report','scene','verdict','worker')]
+WORKER=['DevKit/'+name+'.py' for name in ('report','scene','verdict','worker','dreamhouse','cosmetic_trial')]
 EXAMPLES=['Projects/'+name for name in (
     'index.json','clock.arkwork','original.arkwork','rose.arkwork','clock.jpg','rose.jpg',
     'clock.json','original.json','clock.template','01-base.json','02-part.json','RoseWalk.zip',
     '01-base.template','02-part.template','alignment.json','读取说明.txt',
     'clock-site.jpg','clock-preview.jpg','rose-site.jpg','rose-preview.jpg','实测说明.md','备料表.md')]
+PHOTO_SET=['rose-'+layer+'.png' for layer in ('rendered','mounted','menu')]
+example_dir=PROJECTS if (PROJECTS/'index.json').is_file() else LIVE/'Projects'
+if all((example_dir/n).is_file() for n in PHOTO_SET):
+    EXAMPLES.extend('Projects/'+n for n in PHOTO_SET)
 FILES=[EXE,'App/index.html','App/bootstrap.js','App/editor.js','App/styles.css','App/viewer.js',
        'App/viewer.html','App/licenses.txt','从旧版迁移.html','刷新本机资源库.cmd','打开作品试阅.cmd','快速入门.md',
        *WORKER,*EXAMPLES,'library.json']

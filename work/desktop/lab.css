@@ -74,13 +74,26 @@
 @media(max-width:1280px){body>header .brand{min-width:0}body>header .brand div{display:none}body>header #labOpen svg{display:none}body>header #project{max-width:11vw}}
 @media(max-width:1110px){body>header .sep{display:none}body>header #room svg,body>header #reset svg,body>header #save svg,body>header #open svg{display:none}#roseTour button{padding-inline:7px}}
 #sitePhotos{width:min(1650px,96vw);padding:0}
+#sitePhotos nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 22px 15px}
+#sitePhotos nav label{display:flex;align-items:center;gap:8px;color:var(--muted)}
+#sitePhotos nav select{min-width:125px;padding:6px 10px}
+#sitePhotos nav [aria-pressed=true]{border-color:var(--sea);color:var(--sea);background:#133431}
+#sitePhotos:has(nav) img{aspect-ratio:2228/1213;background:#0a151e}
+@media(max-width:780px){
+ #sitePhotos:has(nav)>div{grid-template-columns:1fr}
+ #sitePhotos:has(nav) figure img{max-height:29vh}
+ #sitePhotos nav{padding:0 12px 8px}
+ #sitePhotos nav .spacer{display:none}
+ #sitePhotos nav button{font-size:12px;padding-inline:8px}
+ #sitePhotos:has(nav) figcaption{font-size:12px;padding:6px 12px}
+}
 #sitePhotos header,#sitePhotos footer{height:auto;min-height:58px;padding:12px 24px;white-space:normal}
 #sitePhotos>div{display:grid;grid-template-columns:1fr 1fr;background:#0a151e;gap:2px}
 #sitePhotos figure{margin:0;display:grid;align-items:center;grid-template-rows:1fr 45px}
 #sitePhotos img{width:100%;max-height:62vh;object-fit:contain}
 #sitePhotos figcaption{padding:10px 22px;color:var(--sea)}
-#labStock{margin-top:6px;border-top:1px solid var(--line)}
-#labStock summary{padding:10px 8px;cursor:pointer;color:var(--sea)}
+#labStock,#labTrialExample{margin-top:6px;border-top:1px solid var(--line)}
+#labStock summary,#labTrialExample summary{padding:10px 8px;cursor:pointer;color:var(--sea)}
 #labStock table{width:100%;font-size:12px;border-collapse:collapse;margin-top:10px}
 #labStock td,#labStock th{text-align:right;border-bottom:1px solid var(--line);padding:6px 5px}
 #labStock td:first-child,#labStock th:first-child{text-align:left}

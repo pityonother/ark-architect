@@ -11,6 +11,35 @@ internal sealed partial class MainWindow
     private static readonly Regex JobId=new(@"\A\d{8}-\d{6}-[0-9a-f]{8}\z", RegexOptions.CultureInvariant);
     private string Runs=>Path.Combine(options.Workspace,"DevKit");
     private string Projects=>Path.Combine(options.Home,"Projects");
+    private string RosePhoto(string layer,int index)
+    {
+        if(index<1||index>9)throw new InvalidDataException("机位编号超出范围。");
+        string key=layer switch{
+            "mounted"=>"native","menu"=>"menu","rendered"=>"preview",
+            _=>throw new InvalidDataException("没有对应的实测阶段。")
+        };
+        if(index==2)return Path.Combine(Projects,"rose-"+layer+".png");
+        return Path.GetFullPath(Path.Combine(options.Home,"..","方舟工坊实测","绯蔷宫皮肤复测","照片",
+                                         FormattableString.Invariant($"{key}-{index:00}.png")));
+    }
+
+    private object? ReadPhoto(string layer,int camera)
+    {
+        string file=RosePhoto(layer,camera);
+        if(!File.Exists(file))return null;
+        using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
+        if(stream.Length<24||stream.Length>12*1024*1024)
+            throw new InvalidDataException("本机实测照片大小不符。");
+        byte[] bytes=new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        var list=Sample(Path.Combine(Projects,"index.json"));
+        if(list is JsonElement obj && obj.GetProperty("rose").TryGetProperty("cameras",out var cameras)){
+            string digest=Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+            if(digest!=cameras[camera-1].GetProperty(layer).GetProperty("sha256").GetString())
+                throw new InvalidDataException("照片与该机位的实测记录不符，已保留当前对照。");
+        }else if(camera!=2)return null;
+        return new {src="data:image/png;base64,"+Convert.ToBase64String(bytes)};
+    }
 
     private static JsonElement? Sample(string path)
     {
@@ -66,7 +95,9 @@ internal sealed partial class MainWindow
         var id=$"{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..8]}";
         var folder=Path.Combine(Runs,id);
         Directory.CreateDirectory(folder);
-        var job=new {id,parts,fingerprint,ledge=arg.GetProperty("ledge").GetBoolean(),snapTest=arg.GetProperty("snapTest").GetBoolean()};
+        var job=new {id,parts,fingerprint,ledge=arg.GetProperty("ledge").GetBoolean(),
+            snapTest=arg.GetProperty("snapTest").GetBoolean(),
+            dreamhouse=arg.TryGetProperty("dreamhouse",out var cosmetics)&&cosmetics.GetBoolean()};
         File.WriteAllText(Path.Combine(folder,"project.arkwork"),body);
         File.WriteAllBytes(Path.Combine(folder,"job.json"),JsonSerializer.SerializeToUtf8Bytes(job));
         var start=new ProcessStartInfo(python){WorkingDirectory=Path.GetDirectoryName(worker)!,
@@ -82,6 +113,11 @@ internal sealed partial class MainWindow
         if(action=="sitePhotos"){
             var key=arg.GetProperty("key").GetString();
             if(key is not ("clock" or "rose"))throw new InvalidDataException("没有对应的实测照片。");
+            if(key=="rose" && arg.TryGetProperty("layer",out var layer)
+               && layer.GetString() is "rendered" or "mounted" or "menu"){
+                int camera=arg.TryGetProperty("camera",out var n)?n.GetInt32():2;
+                return ReadPhoto(layer.GetString()!,camera);
+            }
             string ImageUrl(string suffix)=>"data:image/jpeg;base64,"+
                 Convert.ToBase64String(File.ReadAllBytes(Path.Combine(Projects,key+"-"+suffix+".jpg")));
             return new {site=ImageUrl("site"),preview=ImageUrl("preview")};
@@ -93,7 +129,9 @@ internal sealed partial class MainWindow
                 var cover=Path.Combine(Projects,item+".jpg");
                 if(File.Exists(cover))images[item]="data:image/jpeg;base64,"+Convert.ToBase64String(File.ReadAllBytes(cover));
             }
-            return new {list,images};
+            var angles=Enumerable.Range(1,9).Where(i=>File.Exists(RosePhoto("mounted",i))
+                && File.Exists(RosePhoto("rendered",i)) && File.Exists(RosePhoto("menu",i))).ToArray();
+            return new {list,images,angles};
         }
         if(action=="demoProject"){
             var name=arg.GetProperty("key").GetString() switch{
