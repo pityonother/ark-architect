@@ -14,6 +14,14 @@ test('only actually built, requested skins can match across stages',()=>{
  assert.deepEqual(skinTally(plan,stopped),{matched:1,unbuilt:2,wanted:3})
 })
 
+test('nine-stage partial results are counted by actor ID, not the original two layers',()=>{
+ const slot={skin:'/Game/Example/Skin.Skin_C'}
+ const plan={parts:[{ids:[0,1],template:{entries:[slot,slot]}},
+  {ids:[2,3,4],template:{entries:[slot,slot,{skin:'None'}]}}]}
+ const findings={roseSequence:true,observedIndices:[2,4,1],issues:[],skinDifferences:[4,1],stages:[{},{},{}]}
+ assert.deepEqual(skinTally(plan,findings),{matched:1,unbuilt:2,wanted:4})
+})
+
 const make=x=>makeEntry('/Game/PrimalEarth/Structures/Stone/Floor_Stone.Floor_Stone_C',{x})
 function documentOf(t,layers=[],locked=[]){
  return JSON.stringify({arkArchitect:1,ref:-1,locked,survey:{layers},templateText:JSON.stringify(t)})

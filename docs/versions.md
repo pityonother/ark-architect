@@ -24,15 +24,17 @@
 - **`v2.0.1` 更新泰克屋檐与镜头预览**。界面和查看器采用新的发光遮罩，三张构件缩略图随资源库更新。与 2.0.0 使用同一个原生宿主。
 - **`v2.0.2` 更新原生模板读取器**。支持游戏保存的皮肤数值与名称参数。沿用 2.0.1 资源包和原生宿主，保留过去的工作区。
 - **`v2.1.0` 加入本机自动施工实测和双锤工程**。快照包含 `Projects` 本地精选、照片、原生模板和 `DevKit` 验证脚本。个人工作区的实测历史不进入发布快照。连接器、DevKit 和 Python 仍为本机工具。
+- **`v2.1.1` 加入本机皮肤挂载与双锤变体对照**。保留挂载后的自动建造成品、逐件补应用结果和工坊预览的九个机位，共 27 张原图。
+- **`v2.1.2` 加入分系列九锤施工**。快照带九锤原生文件、对位图、模型核对基准与 36 张对照原图。只采集安装目录索引中哈希相符的指定照片，不复制 DevKit 工程、模组或个人记录。校准后的网格随独立资源库成对保存。复原相同模型时请使用快照里的 `catalog.db` 和 `resources.pack`。
 
 ## 桌面版
 
 以下操作在仓库根目录执行。恢复结果位于 `local-data/restores/desktop-copy/`，目录内的程序通过相对路径找到同版资源。要恢复其他版本，替换版本号并另选空目录名。完整重建另需同一提交的源码和依赖。恢复目录内没有开发工具时请勿运行资源刷新。
 
 ```powershell
-python -B tools/local_data.py verify v2.1.0
-python -B tools/local_data.py verify v2.1.0 --live
-python -B tools/local_data.py restore v2.1.0 desktop-copy --app-only
+python -B tools/local_data.py verify v2.1.2
+python -B tools/local_data.py verify v2.1.2 --live
+python -B tools/local_data.py restore v2.1.2 desktop-copy --app-only
 python -B tools/verify_desktop.py local-data/restores/desktop-copy/outputs/ARK-Architect-V2
 ```
 

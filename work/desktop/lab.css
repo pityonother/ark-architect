@@ -50,6 +50,13 @@
 .labPills{color:var(--sea);font-size:14px;font-variant-numeric:tabular-nums}
 .labActions{display:grid;gap:9px;margin:20px 0 11px}
 .labActions button{height:38px}
+.labRoute{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:#101e28;border:1px solid #36505f;padding:3px;margin:13px 0;border-radius:9px}
+#lab .labRoute button{height:33px;padding:0 4px;background:transparent;color:#b8ccd5;border:none}
+#lab .labRoute button[aria-pressed=true]{color:#d8fff6;background:#245352;box-shadow:inset 0 0 0 1px #418782}
+#labAnchors{margin:12px 0}
+#labAnchors>summary{color:#a8edde;padding:4px 0;cursor:pointer}
+#labAnchors button{display:flex;justify-content:space-between;align-items:center;width:100%;margin:3px auto;min-height:31px;font-variant-numeric:tabular-nums}
+#labAnchors button span{color:#d0e4eb}
 .labOutput{font-variant-numeric:tabular-nums}
 #labLive:not(:empty){border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px;color:#a7bfce;overflow-wrap:anywhere}
 .labLiveRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
@@ -92,7 +99,31 @@
 #sitePhotos figure{margin:0;display:grid;align-items:center;grid-template-rows:1fr 45px}
 #sitePhotos img{width:100%;max-height:62vh;object-fit:contain}
 #sitePhotos figcaption{padding:10px 22px;color:var(--sea)}
+#photoFocus{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:0 22px 14px;color:var(--muted)}
+#photoFocus select{padding:5px 8px;max-width:250px}
+#photoFocus div{display:flex;gap:3px;align-items:center}
+#photoFocus button{min-width:44px;padding:5px 10px}
+#photoFocus [aria-pressed=true]{border-color:var(--sea);color:var(--sea);background:#133431}
+#photoFocus small{font-size:12px;line-height:1.4}
+#sitePhotos:has(#photoFocus) figure{min-width:0;grid-template-rows:auto minmax(42px,auto)}
+#sitePhotos .photoWindow{overflow:hidden;position:relative;width:min(100%,108vh);margin:auto;aspect-ratio:2228/1213;touch-action:none;cursor:zoom-in;user-select:none}
+#sitePhotos .photoWindow:focus-visible{outline:2px solid var(--sea);outline-offset:-2px}
+#sitePhotos .photoWindow.magnified{cursor:grab}
+#sitePhotos .photoWindow.magnified:active{cursor:grabbing}
+#sitePhotos:has(nav) figure .photoWindow img{position:absolute;pointer-events:none;max-width:none;max-height:none;display:block}
+#sitePhotos .photoWindow i{position:absolute;outline:2px solid #ffdf94;box-shadow:0 0 0 3px #101c23a0,inset 0 0 0 1px #101c23bb;pointer-events:none}
+#sitePhotos:has(#photoFocus) figcaption{line-height:1.6;padding:8px 20px;white-space:normal}
+#sitePhotos figcaption small:not([hidden]){display:block;color:#ffde92;font-size:12px;font-variant-numeric:tabular-nums}
+@media(max-width:780px){
+ #photoFocus{padding:0 12px 10px}
+ #sitePhotos .photoWindow{width:min(100%,53vh)}
+ #sitePhotos:has(#photoFocus) figcaption{padding:5px 12px}
+}
 #labStock,#labTrialExample{margin-top:6px;border-top:1px solid var(--line)}
+#labPhotos{margin-bottom:12px;color:var(--sea)}
+.labSupply{overflow-x:auto;max-width:100%}
+.labSupply td,.labSupply th{white-space:nowrap}
+.labSupply :is(td,th):first-child{position:sticky;left:0;background:#16242e}
 #labStock summary,#labTrialExample summary{padding:10px 8px;cursor:pointer;color:var(--sea)}
 #labStock table{width:100%;font-size:12px;border-collapse:collapse;margin-top:10px}
 #labStock td,#labStock th{text-align:right;border-bottom:1px solid var(--line);padding:6px 5px}

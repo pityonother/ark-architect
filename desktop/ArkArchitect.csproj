@@ -9,7 +9,7 @@
     <AssemblyName>ARK Architect</AssemblyName>
     <RootNamespace>ArkArchitect</RootNamespace>
     <Product>ARK Architect · 方舟建筑工坊</Product>
-    <Version>2.1.1</Version>
+    <Version>2.1.2</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <SelfContained>false</SelfContained>

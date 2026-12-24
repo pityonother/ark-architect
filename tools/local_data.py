@@ -47,6 +47,24 @@ def module_data():
         raise ValueError('New bundled data needs review: '+', '.join(sorted(observed-allowed)))
     return sorted(observed)
 
+def comparison_photos(live):
+    """Allow only local, camera-indexed Rose Palace frames from the installed build."""
+    index=live/'Projects/index.json'
+    if not index.is_file():return
+    rows=read(index).get('rose',{}).get('cameras') or []
+    if not rows:return
+    if len(rows)!=9:raise ValueError('Unexpected camera list in installed example')
+    gallery=live.parent/'方舟工坊实测/绯蔷宫皮肤复测/照片'
+    if not gallery.is_dir():return  # The portable app still has its corridor pair.
+    for i,row in enumerate(rows,1):
+        for key,layer in [('mounted','native'),('menu','menu'),('rendered','preview'),('sequence','sequence')]:
+            if key not in row:continue
+            frame=gallery/f'{layer}-{i:02}.png'
+            if not frame.is_file():continue
+            if frame.resolve()!=frame or frame.stat().st_size>12*1024**2 or digest(frame)!=row[key]['sha256']:
+                raise ValueError('Camera file differs from the installed example: '+frame.name)
+            yield frame
+
 def inputs(profile):
     # An explicit allowlist of the local assets read by build.cjs and its packs.
     if profile=='desktop':
@@ -61,6 +79,7 @@ def inputs(profile):
             if not re.fullmatch('[a-f0-9]{24}',thumb):raise ValueError('Invalid thumbnail ID')
             yield THUMBS/(thumb+'.webp')
         for name in FILES:yield LIVE/name
+        yield from comparison_photos(LIVE)
         active=library_of(LIVE)
         if active.parent!=LIBS or not re.fullmatch('[a-f0-9]{24}',active.name):
             raise ValueError('Unexpected resource location')

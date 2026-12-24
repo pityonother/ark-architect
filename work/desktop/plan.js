@@ -10,7 +10,12 @@ export function skinTally(plan,report){
   if(e.skin && e.skin!=='None')wanted.add(ids[i])
  })
  const missing=new Set(report.issues.map(q=>q.index))
- for(const {ids} of plan.parts.slice(report.stages.length))for(const id of ids)missing.add(id)
+ if(report.roseSequence){
+  const observed=new Set(report.observedIndices)
+  for(const id of wanted)if(!observed.has(id))missing.add(id)
+ }else{
+  for(const {ids} of plan.parts.slice(report.stages.length))for(const id of ids)missing.add(id)
+ }
  const changed=new Set(report.skinDifferences)
  let matched=0,unbuilt=0
  for(const id of wanted){

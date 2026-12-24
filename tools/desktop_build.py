@@ -9,7 +9,8 @@ LIVE=ROOT/'outputs/ARK-Architect-V2'
 LIBS=STORE/'libraries'
 EXE='ARK Architect.exe'
 PROJECTS=OUT/'projects'
-WORKER=['DevKit/'+name+'.py' for name in ('report','scene','verdict','worker','dreamhouse','cosmetic_trial')]
+WORKER=['DevKit/'+name+'.py' for name in ('report','scene','verdict','worker','dreamhouse','cosmetic_trial',
+                                         'rose_sequence','finish_sequence')]
 EXAMPLES=['Projects/'+name for name in (
     'index.json','clock.arkwork','original.arkwork','rose.arkwork','clock.jpg','rose.jpg',
     'clock.json','original.json','clock.template','01-base.json','02-part.json','RoseWalk.zip',
@@ -19,6 +20,8 @@ PHOTO_SET=['rose-'+layer+'.png' for layer in ('rendered','mounted','menu')]
 example_dir=PROJECTS if (PROJECTS/'index.json').is_file() else LIVE/'Projects'
 if all((example_dir/n).is_file() for n in PHOTO_SET):
     EXAMPLES.extend('Projects/'+n for n in PHOTO_SET)
+if (example_dir/'index.json').exists() and 'sequence' in json.loads((example_dir/'index.json').read_text('utf-8-sig'))['rose']:
+    EXAMPLES.extend('Projects/'+n for n in ('RoseFinish.zip','rose-models.json','rose-sequence.png'))
 FILES=[EXE,'App/index.html','App/bootstrap.js','App/editor.js','App/styles.css','App/viewer.js',
        'App/viewer.html','App/licenses.txt','从旧版迁移.html','刷新本机资源库.cmd','打开作品试阅.cmd','快速入门.md',
        *WORKER,*EXAMPLES,'library.json']
@@ -155,7 +158,8 @@ def main():
     if not args.library_only:
         call(sys.executable,'-B','desktop/lab_test.py',cwd=WORK,env=env)
         call(sys.executable,'-B','desktop/hammer_roundtrip.py',stage/'Projects',
-             '--exe',stage/EXE,'--exact-bytes',cwd=WORK,env=env)
+             '--exe',stage/EXE,'--exact-bytes',
+             *(['--rose-sequence'] if 'Projects/RoseFinish.zip' in EXAMPLES else []),cwd=WORK,env=env)
     print('VERIFIED DESKTOP',stage/EXE)
     if args.install:install(stage,lib,args.library_only)
 if __name__=='__main__':main()

@@ -55,6 +55,7 @@ internal sealed partial class MainWindow
                     result=catalog.Stats();break;
                 case "collection":
                 case "sitePhotos":
+                case "rosePackage":
                 case "demoProject":
                 case "hammerStart":
                 case "hammerPoll":

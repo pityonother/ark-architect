@@ -1,6 +1,7 @@
 import {createElement, X, FlaskConical, ArrowUpRight, CircleCheck, Play, FolderOpen, Download, Crosshair, Layers, Ban} from 'lucide'
 import {attachTour} from './tour.js'
 import {prepareJob,skinTally} from './plan.js'
+import {photoLens} from './lens.js'
 
 const q=id=>document.getElementById(id)
 const icon=i=>createElement(i).outerHTML
@@ -24,6 +25,9 @@ export function attachLab(api,editor){
  modal.id='lab';modal.setAttribute('aria-labelledby','labHeading')
  document.body.appendChild(modal)
  let catalog,run,plan,source,kind,models,seq=0,task,activeTab='works',pending=false,selection=[]
+ let selectedSequence=null
+ const sequence=()=>kind==='rose'?catalog?.list?.rose?.sequence:null
+ const staged=()=>!!sequence()&&!!selectedSequence
  const tip=(msg,warn=false)=>{
   const el=q('labMsg')
   if(!modal.open||!el)return toast(msg)
@@ -43,7 +47,7 @@ export function attachLab(api,editor){
  function works(){
   const deck=q('labWorks')
   if(!catalog?.list){deck.textContent='精选工程未安装。仍可使用 DevKit 检查当前工程。';return}
-  deck.innerHTML='<div class="labCards">'+showExample('rose','绯蔷宫 · 玫瑰花走廊','工坊设计　/　2,148 件　·　两锤',
+  deck.innerHTML='<div class="labCards">'+showExample('rose','绯蔷宫 · 玫瑰花走廊','工坊设计　/　2,148 件　·　'+(catalog.list.rose.sequence?'双锤或九锤':'两锤'),
     '沿七重花拱走进玻璃中殿。花廊参考长情的视频，双塔与花房为新设计。外观需 Deluxe Dreamhouse。')+
    showExample('clock','蒸汽朋克小屋','LolsAtLance　/　Wikily #212　·　施工版',
     '保留原皮肤和烟囱顶高度，修整屋面和栏杆。施工版 628 件，需两处落地标高。封面为 DevKit 现场。')+
@@ -83,20 +87,22 @@ export function attachLab(api,editor){
   tip(key==='test'?'实测使用当前完整工程，测试场地与游戏存档相互独立。':'打开作品前会留存当前工程。模板锤文件可从右侧目录取用。')
  }
  function stock(){
-  const items=catalog?.list?.[kind]?.materials
+  const items=staged()?sequence().materials:catalog?.list?.[kind]?.materials
   if(!items?.length)return ''
   const open=q('labStock')?.open?' open':''
-  const divided=items[0].per.length===2
-  const row=a=>'<tr><td>'+esc(a.name)+'</td>'+(divided?a.per.map(n=>'<td>'+count(n)+'</td>').join(''):'')+'<td>'+count(a.total)+'</td></tr>'
+  const divided=items[0].per.length>1
+  const headings=staged()?sequence().steps.map((s,i)=>'<th title="'+esc(s.title)+'">'+String(i+1).padStart(2,'0')+'</th>').join(''):
+   divided?'<th>主楼</th><th>花廊</th>':''
+  const row=a=>'<tr><td>'+esc(a.name)+'</td>'+(divided?a.per.map(n=>'<td>'+(n?count(n):'–')+'</td>').join(''):'')+'<td>'+count(a.total)+'</td></tr>'
   return '<details id="labStock"'+open+'><summary>实测备料表 · '+items.length+' 类成品件</summary>'+
    '<small>按实际背包用量，合并同物品的变体。染料和皮肤另计。</small>'+
-   '<table><thead><tr><th>成品件</th>'+(divided?'<th>主楼</th><th>花廊</th>':'')+
-   '<th>合计</th></tr></thead><tbody>'+items.map(row).join('')+'</tbody></table></details>'
+   '<div class="labSupply"><table><thead><tr><th>成品件</th>'+headings+
+   '<th>合计</th></tr></thead><tbody>'+items.map(row).join('')+'</tbody></table></div></details>'
  }
  const locate=(ids,name)=>'<button class="labLocate" data-locate="'+(selection.push(ids)-1)+'">'+icon(Crosshair)+esc(name)+' · '+count(ids.length)+'</button>'
  function report(r,tag){
   const ok=r.verified
-  const trial=r.appearanceTrial
+  const trial=r.appearanceTrial,finish=r.finishSkins
   const skin=skinTally(plan,r)
   const exact=r.stages.length===r.stageCount&&r.stages.every(s=>s.nativeRoundtrip&&!s.changed.length)
   const snap=r.stages[1]
@@ -109,9 +115,16 @@ export function attachLab(api,editor){
    '<span class="spacer"></span><strong>'+count(r.built)+' / '+count(r.total)+'</strong></div>'+
    '<small>UE '+esc(r.engine?.split('-')[0])+'　·　'+(r.defaultCollision?'默认碰撞':'未确认碰撞条件')+
    (r.diagnostic?'　·　引擎分批检查':'　·　角色持锤')+'</small></div>'+
+   (finish?'<div class="labStats">'+pair('完工菜单 · 模板皮肤',count(finish.menuCount)+' 次')+
+    pair('游戏吸附对位',count(finish.joins)+' / '+(r.stageCount-1))+
+    pair('装饰箱变体与可见模型',count(finish.decorMatches)+' / '+count(finish.decor))+
+    pair('全部皮肤变体与可见模型',count(finish.correct)+' / '+count(finish.expected))+
+    pair('被额外套用皮肤的构件',count(finish.changedBare.length)+' 件')+
+    '</div><small>只操作游戏完成菜单。核对皮肤编号、变体参数和可见模型名称及数量，未调用工坊逐件补应用。</small>':'')+
    pieces+'<div class="labStats">'+pair('原生读回与上传',exact?'逐件一致':'请查差异')+
    pair('最大位置偏差',r.built?(r.maxPosition?.toFixed(4)??'—')+' cm':'未测')+
-   (snap?.snapped&&snap.displacement!=null?pair('次锤横移 '+count(snap.lateralTrial)+' cm 后吸附','原点偏差 '+snap.displacement.toFixed(3)+' cm'):'')+
+   (snap?.snapped&&snap.displacement!=null?pair(r.roseSequence?'各段相对预定原点的偏差':'次锤横移 '+count(snap.lateralTrial)+' cm 后吸附',
+    r.roseSequence?'最大 '+Math.max(...r.stages.map(s=>s.displacement??0)).toFixed(3)+' cm':'原点偏差 '+snap.displacement.toFixed(3)+' cm'):'')+
    (models?.total?pair('工坊本机外观模型',count(models.resolved)+' / '+count(models.total)):'')+
    (skin.wanted?pair('DevKit 实体皮肤类匹配',count(skin.matched)+' / '+count(skin.wanted)):'')+
    (r.observedCosmetics?pair('模组与皮肤编号匹配',count(r.observedCosmetics-r.cosmeticDifferences.length)+' / '+count(r.observedCosmetics)):'')+
@@ -142,23 +155,38 @@ export function attachLab(api,editor){
     '<p>一只水箱移至一楼，烟囱最上方五件原位保留。点击分组在建筑上查看。</p>'+
     '<div class="locates">'+catalog.list.clock.groups.map(g=>locate(g.ids,esc(g.label))).join('')+'</div>'
   }
-  if(by.size)rows+='<h4>本次未完成的构件</h4><div class="locates">'+[...by].map(([name,ids])=>locate(ids,name)).join('')+'</div>'
+  if(r?.finishSkins){
+   for(const [key,label]of [['parameterDifferences','完工变体差异'],['meshDifferences','可见模型差异'],['changedBare','多套了皮肤']]){
+    if(r.finishSkins[key].length)by.set(label,r.finishSkins[key])
+   }
+  }
+  if(by.size)rows+='<h4>本次未完成或有差异的构件</h4><div class="locates">'+[...by].map(([name,ids])=>locate(ids,name)).join('')+'</div>'
   return rows
  }
  function makePanel(){
+  const route=sequence(),multi=staged()
+  const toggle=route?'<div class="labRoute" role="group" aria-label="施工方式">'+
+   '<button id="labPairMode" type="button" aria-pressed="'+!multi+'">原稿 · 两锤</button>'+
+   '<button id="labSeqMode" type="button" aria-pressed="'+multi+'">分系列 · 九锤</button></div>':''
+  const joinHelp=multi?'<p>每锤只使用一个皮肤系列。关闭施工时套用皮肤，保留染色。每次完工选择「应用皮肤 → 模板皮肤 → 完成」。</p>'+
+   '<details id="labAnchors"><summary>查看九锤顺序与对位件</summary><small>点击一项，选中本锤的首件和实测吸附的已建构件。导出的 ZIP 含离线对位图。</small>'+
+   route.steps.map((s,i)=>'<button class="quiet" data-anchor="'+i+'"><span>'+String(i+1).padStart(2,'0')+'　'+esc(s.title)+'</span>'+count(s.count)+'</button>').join('')+'</details>':''
   q('labTest').innerHTML='<section class="labInput"><div class="labTitle">当前工程</div><h3>'+esc(project().name||'未命名工程')+'</h3>'+
-   '<div class="labPills">'+count(plan.n)+' 件　·　'+plan.parts.length+' 锤'+(plan.parts.length>1?'　/　'+plan.parts.map(a=>count(a.ids.length)).join(' + '):'')+'</div>'+
-   (plan.anchors?'<p>先完成主段并释放模板。第二锤保持同向，让两个指定参考件吸附。实测会让角色横移 52 厘米，检查能否回到同一原点。</p>':
+   toggle+'<div class="labPills">'+count(plan.n)+' 件　·　'+(multi?'九锤　/　八次吸附':
+    plan.parts.length+' 锤'+(plan.parts.length>1?'　/　'+plan.parts.map(a=>count(a.ids.length)).join(' + '):''))+'</div>'+joinHelp+
+   (multi?'':plan.anchors?'<p>先完成主段并释放模板。第二锤保持同向，让两个指定参考件吸附。实测会让角色横移 52 厘米，检查能否回到同一原点。</p>':
     plan.parts.length>1?'<p class="labWarn">没有唯一的接缝参考。将按文件顺序试放，原点或朝向变化时停止。</p>':'')+
    (plan.locked?'<p>会从空场建起，包含 '+count(plan.locked)+' 件锁定底图。</p>':'')+
    '<h4>测试条件</h4><p>本机 DevKit 5.8 · 单人测试地图。保留默认碰撞，自动备料，停工后尝试换站位。</p>'+
-   '<label><input type="checkbox" id="labLedge" '+(['original','clock'].includes(kind)?'checked':'')+'>启用小屋的 325 厘米高台</label>'+
-   '<small>平面停工后补入测试地面，不写入模板。已有 DevKit 会话时不会接管。</small>'+
-   (plan.parts.some(p=>p.template.entries.some(e=>e.skinId===1375642))?
+   (multi?'<p>启动时只读挂载本机 Dreamhouse 9404233，需约 1.5 GB 临时空间。由游戏完工菜单应用外观，不逐件补应用。</p>':
+    '<label><input type="checkbox" id="labLedge" '+(['original','clock'].includes(kind)?'checked':'')+'>启用小屋的 325 厘米高台</label>'+
+    '<small>平面停工后补入测试地面，不写入模板。已有 DevKit 会话时不会接管。</small>')+
+   (!multi&&plan.parts.some(p=>p.template.entries.some(e=>e.skinId===1375642))?
     '<label><input type="checkbox" id="labDreamhouse">挂载本机 Dreamhouse 皮肤并复测变体</label>'+
     '<small>仅支持已验证的 9404233 版本。需约 1.5 GB 临时空间。先保留原生结果，再在独立场景中补应用变体。</small>':'')+
    (plan.outside.length?'<p class="labWarn">构件超出原生读回范围。相对原点 X、Y 各限 ±4,500 cm，Z 限 ±6,000 cm。</p>':'')+
-   '<div class="labActions">'+button('labRun','启动 DevKit 实测',Play,'primary')+button('labFile',plan.parts.length>1?'导出分段 ZIP':'导出实测输入 JSON',Download)+'</div>'+
+   '<div class="labActions">'+button('labRun',multi?'启动九锤实测':'启动 DevKit 实测',Play,'primary')+
+   button('labFile',multi?'导出九锤原生模板 ZIP':plan.parts.length>1?'导出分段 ZIP':'导出实测输入 JSON',Download)+'</div>'+
    '<small>冷启动需要几分钟。可以关闭面板继续编辑，任务只使用启动时的工程副本。</small></section>'+
    '<section class="labOutput"><div id="labLive" role="status"></div><div id="labProof"></div><div id="labIssues"></div></section>'
   q('labFile').disabled=!plan.n
@@ -172,12 +200,13 @@ export function attachLab(api,editor){
   trigger.classList.toggle('inFlight',busy)
   trigger.title=busy?(following?'补应用变体 · ':'DevKit 验证中 · ')+count(completed)+' / '+count(total):'在本机用模板锤验证工程'
   if(!modal.open||!plan||!q('labLive'))return
-  const same=(r?.fingerprint??w?.fingerprint)===plan.fingerprint
-  const proof=catalog?.list?.[kind]?.summary
+  const same=(r?.fingerprint??w?.fingerprint)===plan.fingerprint&&
+   !!(r?.roseSequence??w?.roseSequence)===staged()
+  const proof=staged()?sequence().summary:catalog?.list?.[kind]?.summary
   const latest=!!r&&same&&['complete','partial'].includes(r.state)
   const summary=latest?r:proof
   q('labRun').disabled=busy||pending||!plan.n||!!plan.outside.length
-  q('labLedge').disabled=busy||pending
+  if(q('labLedge'))q('labLedge').disabled=busy||pending
   if(q('labDreamhouse'))q('labDreamhouse').disabled=busy||pending
   const folder=button('labFolder','记录目录',FolderOpen,'quiet')
   let line=''
@@ -198,9 +227,10 @@ export function attachLab(api,editor){
   q('labLive').innerHTML=line
   const prior=latest&&!r.appearanceTrial&&proof?.appearanceTrial
   const expanded=q('labTrialExample')?.open?' open':''
-  q('labProof').innerHTML=summary?report(summary,latest?'本机记录':'随附记录')+
+  q('labProof').innerHTML=summary?(proof?.verified?button('labPhotos','工坊预览与随附实测照片',Layers,'quiet'):'')+
+   report(summary,latest?'本机记录':'随附记录')+
    (prior?'<details id="labTrialExample"'+expanded+'><summary>对照随附的皮肤复测记录</summary>'+report(proof,'随附记录')+'</details>':'')+
-   (proof?.verified?button('labPhotos','工坊预览与随附实测照片',Layers,'quiet')+stock():''):
+   (proof?.verified?stock():''):
    busy&&same?'':'<div class="labBlank">'+icon(FlaskConical)+'<h3>此版本还没有实测记录</h3><p>验证结束后会逐件核对位置、方向、皮肤与染色，并可直接定位未完成的部件。</p></div>'
   selection=[]
   q('labIssues').innerHTML=(plan.outside.length?locate(plan.outside,'超出模板范围'):'')+issues(summary)
@@ -236,28 +266,35 @@ export function attachLab(api,editor){
   plan=s;catalog=list
   models=project().entries.some(e=>e.skin&&e.skin!=='None')?editor.skins?.lib?.summary(project().entries):null
   kind=Object.keys(catalog?.list??{}).find(k=>catalog.list[k].fingerprint===s.fingerprint)
+  if(sequence()&&selectedSequence===null){
+   const previous=run?.summary??run?.worker
+   selectedSequence=previous?.fingerprint===s.fingerprint?!!previous.roseSequence:true
+  }
   works();makePanel();status();await poll()
  }
  async function rosePhotos(){
   const cameras=catalog.list.rose.cameras
-  const angles=cameras?.length?(catalog.angles??[2]):[2]
+  const hasSequence=!!sequence()&&catalog.sequenceAngles?.includes(2)
+  const angles=hasSequence?catalog.sequenceAngles:cameras?.length?(catalog.angles??[2]):[2]
   if(!angles.includes(2))return false
   const box=document.createElement('dialog')
   box.id='sitePhotos'
   box.setAttribute('aria-labelledby','photoTitle')
   box.innerHTML='<header><h3 id="photoTitle">绯蔷宫 · 同机位对照</h3><span class="spacer"></span>'+
    button('sitePhotosClose','关闭',X,'quiet')+'</header>'+
-   '<nav aria-label="实测阶段">'+button('photoRaw','模板锤建成时')+button('photoMenu','补应用后')+button('photoBoth','补应用前后')+
+   '<nav aria-label="实测阶段">'+button('photoRaw','原稿两锤')+button('photoMenu','补应用后')+button('photoBoth','补应用前后')+
+   (hasSequence?button('photoSequence','九锤完工')+button('photoCompare','两锤与九锤'):'')+
    '<span class="spacer"></span><label>机位 <select aria-label="查看机位" id="photoAngle">'+
    angles.map(i=>'<option value="'+i+'">'+String(i).padStart(2,'0')+'　'+esc(cameras?.[i-1]?.name||'花廊')+'</option>').join('')+
    '</select></label></nav><div><figure><img><figcaption></figcaption></figure>'+
    '<figure><img><figcaption></figcaption></figure></div><footer role="status"></footer>'
   const select=box.querySelector('select'),tip=box.querySelector('footer')
   const controls=Array.from(box.querySelectorAll('nav button'))
-  const pairs=[['mounted','rendered'],['menu','rendered'],['mounted','menu']]
-  const titles={mounted:'DevKit · 原版自动建造',menu:'DevKit · 工坊已补应用变体',rendered:'工坊预览 · 日光'}
+  const pairs=[['mounted','rendered'],['menu','rendered'],['mounted','menu'],['sequence','rendered'],['mounted','sequence']]
+  const titles={mounted:'DevKit · 原版自动建造（两锤）',menu:'DevKit · 工坊已补应用变体',rendered:'工坊预览 · 日光',sequence:'DevKit · 九锤完工菜单'}
   const panels=box.querySelectorAll('figure')
-  let current=2,mode=0,images={}
+  let current=2,mode=staged()&&hasSequence?3:0,images={}
+  const lens=photoLens(box,catalog.list.rose.regions,angles,camera=>show(camera,mode))
   async function fetchImage(layer,camera){
    const item=await send('sitePhotos',{key:'rose',layer,camera})
    if(!item?.src)throw Error('未找到这一机位的照片。请保留与工坊一起交付的实测目录。')
@@ -269,6 +306,7 @@ export function attachLab(api,editor){
   }
   async function show(camera,phase){
    select.disabled=true
+   lens.busy(true)
    controls.forEach(b=>b.disabled=true)
    tip.textContent='正在核对并加载这组原图…'
    try{
@@ -276,17 +314,20 @@ export function attachLab(api,editor){
     await Promise.all(pair.map(async layer=>{frames[layer]??=await fetchImage(layer,camera)}))
     if(!box.open||!modal.open||kind!=='rose')return
     // Swap the entire pair together only after both files verified and decoded.
-    pair.forEach((layer,i)=>{
+    lens.display(camera,panels,pair.map(layer=>{
      const y=cameras?.[camera-1]?.[layer]?.median
-     const text=titles[layer]+(Number.isFinite(y)?'　·　中位亮度 '+y:'')
-     panels[i].replaceChildren(frames[layer],Object.assign(document.createElement('figcaption'),{textContent:text}))
-    })
+     const text=titles[layer]+(Number.isFinite(y)?'　·　全图中位亮度 '+y:'')
+     return [frames[layer],text]
+    }))
     images=frames;current=camera;mode=phase
     controls.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)))
-    tip.textContent='同一机位拍摄。亮度按整张截图统计，范围 0 到 255，包含天空和地面。补应用仅影响 DevKit 测试场景，模板保持原样。'
+    tip.textContent='亮度范围 0 至 255，低于 64 计入暗部。金框只统计所选区域。'+
+      (phase===4?'左图随建造套用，右图按系列分锤，在完工时套用模板皮肤。两边都没有逐件补应用。':
+       phase===3?'每锤完工后选择模板皮肤，由游戏分批应用。':'补应用仅影响 DevKit 测试场景，原稿保持不变。')
    }catch(err){
     tip.textContent=err.message||'读取实测照片失败。'
    }finally{
+    lens.busy(false)
     select.value=String(current);select.disabled=angles.length<2
     controls.forEach(b=>b.disabled=false)
    }
@@ -295,7 +336,7 @@ export function attachLab(api,editor){
   select.value=String(current)
   select.onchange=()=>show(+select.value,mode)
   box.querySelector('#sitePhotosClose').onclick=()=>box.close()
-  box.onclose=()=>{images={};box.remove()}
+  box.onclose=()=>{lens.dispose();images={};box.remove()}
   document.body.append(box)
   box.showModal()
   await show(current,mode)
@@ -309,6 +350,22 @@ export function attachLab(api,editor){
   pending=true
   try{
    if(b.dataset.demo)return await openExample(b.dataset.demo)
+   if(sequence()&&(b.id==='labPairMode'||b.id==='labSeqMode')){
+    const next=b.id==='labSeqMode'
+    if(next===staged())return
+    selectedSequence=next
+    makePanel()
+    tip(next?'分系列包保留原稿的全部构件。只在 DevKit 单机地图验证过。':'原稿按主楼、花廊分两锤，装饰箱在本机测试中会显示默认造型。')
+    return
+   }
+   if(staged()&&b.dataset.anchor!=null){
+    const step=sequence().steps[Number(b.dataset.anchor)]
+    if(snapshot()!==source)throw Error('工程已变化，请重新打开面板。')
+    modal.close()
+    editor.locate([...new Set([step.anchor,step.parent].filter(Number.isInteger))])
+    toast(step.title+' · '+step.hint)
+    return
+   }
    if(b.id==='labPhotos'){
     const key=kind
     if(key==='rose'&&catalog?.list?.rose?.summary?.appearanceTrial&&await rosePhotos())return
@@ -332,7 +389,12 @@ export function attachLab(api,editor){
     const ids=selection[+b.dataset.locate]
     modal.close();editor.locate(ids);return
    }
-   if(b.id==='labFile')return plan.exportFile(editor.download)
+   if(b.id==='labFile'){
+    if(!staged())return plan.exportFile(editor.download)
+    const bytes=Uint8Array.from(atob(await send('rosePackage')),s=>s.charCodeAt(0))
+    if(snapshot()!==source||!staged())throw Error('工程或施工方式已变化，请重新导出。')
+    return editor.download(bytes,' · 九锤与对位说明.zip','application/zip')
+   }
    if(b.id==='labFolder')return await send('hammerFolder',{job:run.id})
    if(b.id==='labStop'){
     await send('hammerCancel',{job:run.id});return await poll()
@@ -342,9 +404,9 @@ export function attachLab(api,editor){
     b.disabled=true
     tip('正在留存工程并准备本机验证…')
     const {parts,fingerprint,anchors}=plan
-    const ledge=q('labLedge').checked
+    const ledge=!!q('labLedge')?.checked
     await send('hammerStart',{body:source,parts,fingerprint,ledge,snapTest:anchors,
-     dreamhouse:!!q('labDreamhouse')?.checked})
+     roseSequence:staged(),dreamhouse:staged()||!!q('labDreamhouse')?.checked})
     tip('验证已启动，可回到编辑器继续工作。')
     await poll()
    }

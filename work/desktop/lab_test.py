@@ -50,6 +50,60 @@ def test_lab(page,folder):
         assert archive.read('02-part.json')==(base/'02-part.json').read_bytes()
     hit('#close')
     open_lab()
+    sequence=parts('index.json')['rose'].get('sequence')
+    if sequence:
+        assert p.locator('#labSeqMode').get_attribute('aria-pressed')=='true'
+        assert not p.locator('#labDreamhouse').count()
+        assert not p.locator('#labLedge').count()
+        proof=p.locator('#labProof').inner_text()
+        assert all(k in proof for k in ('293 / 293','1,947 / 1,947','8 / 8','2,148 / 2,148'))
+        assert p.locator('#labProof .labPhase').count()==9
+        assert p.locator('#labStock tbody tr').count()==22
+        assert p.locator('#labStock th').count()==11
+        for cells,item in zip(p.locator('#labStock tbody tr').all(),sequence['materials'],strict=True):
+            values=cells.locator('td').all_text_contents()[1:]
+            assert [int(v.replace('–','0').replace(',','')) for v in values]==item['per']+[item['total']]
+        raw=download()
+        assert raw==(base/'RoseFinish.zip').read_bytes()
+        assert hashlib.sha256(raw).hexdigest()==sequence['zipSha256']
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            assert len(archive.namelist())==14 and archive.testzip() is None
+            assert '九锤对位图.html' in archive.namelist()
+            for stage in sequence['steps']:
+                assert hashlib.sha256(archive.read(stage['file'])).hexdigest()==stage['sha256']
+        hit('#labPhotos')
+        wait('document.getElementById("photoSequence").getAttribute("aria-pressed")==="true"')
+        assert '九锤完工' in p.locator('#sitePhotos figure').first.inner_text()
+        if parts('index.json')['rose'].get('regions'):
+            p.locator('#photoRegion').select_option(label='花廊 · 背光玫瑰')
+            wait('Array.from(document.querySelectorAll(".photoWindow")).every(s=>s.classList.contains("magnified"))')
+            marks=p.locator('.photoWindow i')
+            assert marks.count()==2 and marks.first.get_attribute('style')==marks.last.get_attribute('style')
+            prev=marks.first.get_attribute('style')
+            assert all('212 × 300 px' in t for t in p.locator('#sitePhotos figcaption small').all_inner_texts())
+            p.locator('.photoWindow').last.press('ArrowRight')
+            wait('document.querySelector("#sitePhotos figcaption small").innerText.includes("96 × 96")')
+            assert marks.first.get_attribute('style')!=prev
+            assert marks.first.get_attribute('style')==marks.last.get_attribute('style')
+            hit('#photoFocus [data-zoom="8"]')
+            assert p.locator('.photoWindow img').first.evaluate('el=>el.style.width')=='800%'
+        hit('#photoCompare')
+        wait('document.getElementById("photoCompare").getAttribute("aria-pressed")==="true"')
+        assert '两锤' in p.locator('#sitePhotos figure').first.inner_text()
+        assert '九锤完工' in p.locator('#sitePhotos figure').last.inner_text()
+        if parts('index.json')['rose'].get('regions'):
+            assert p.locator('.photoWindow img').last.evaluate('el=>el.style.width')=='800%'
+            hit('#photoFocus [data-zoom="1"]')
+            assert p.locator('.photoWindow i:visible').count()==0
+            assert p.locator('#sitePhotos figcaption small:visible').count()==0
+        hit('#sitePhotosClose')
+        for n in (6,8):
+            hit('#labAnchors summary')
+            assert p.locator('[data-anchor]').count()==9
+            hit('[data-anchor="'+str(n)+'"]')
+            assert '已选 2' in p.locator('#count').inner_text()
+            open_lab()
+        hit('#labPairMode')
     assert not p.locator('#labLedge').is_checked()
     assert p.locator('#labDreamhouse').is_visible()
     assert not p.locator('#labDreamhouse').is_checked()
@@ -113,6 +167,24 @@ def test_lab(page,folder):
             filename=('clock' if key=='clock' else '01-base' if row['name'].startswith('01') else '02-part')+'.template'
             assert hashlib.sha256((base/filename).read_bytes()).hexdigest()==row['sha256']
     hit('#labClose')
+    if sequence:
+        # Editing just a cosmetic variant must invalidate the measured package.
+        body=parts('rose.arkwork')
+        t=json.loads(body['templateText'])
+        assert t['entries'][2066]['skinData']['stringParams']==['VRT^1']
+        t['entries'][2066]['skinData']['stringParams']=['VRT^2']
+        body['templateText']=json.dumps(t,ensure_ascii=False)
+        p.evaluate("b=>arkAssets.openBody(b)",json.dumps(body,ensure_ascii=False))
+        wait('arkAssets.testView.rows.length===2148')
+        open_lab()
+        assert not p.locator('#labSeqMode').count()
+        assert not p.locator('#labPhotos').count()
+        assert p.locator('.labBlank').count()==1
+        assert '九锤' not in p.locator('#labFile').inner_text()
+        with zipfile.ZipFile(io.BytesIO(download())) as archive:
+            entry=json.loads(archive.read('02-part.json'))['entries'][2066-1691]
+            assert entry['skinData']['stringParams']==['VRT^2']
+        hit('#labClose')
     # A visually identical name is never evidence after an edit.
     body=parts('clock.arkwork')
     t=json.loads(body['templateText'])

@@ -15,7 +15,7 @@ internal sealed partial class MainWindow
     {
         if(index<1||index>9)throw new InvalidDataException("机位编号超出范围。");
         string key=layer switch{
-            "mounted"=>"native","menu"=>"menu","rendered"=>"preview",
+            "mounted"=>"native","menu"=>"menu","rendered"=>"preview","sequence"=>"sequence",
             _=>throw new InvalidDataException("没有对应的实测阶段。")
         };
         if(index==2)return Path.Combine(Projects,"rose-"+layer+".png");
@@ -97,6 +97,7 @@ internal sealed partial class MainWindow
         Directory.CreateDirectory(folder);
         var job=new {id,parts,fingerprint,ledge=arg.GetProperty("ledge").GetBoolean(),
             snapTest=arg.GetProperty("snapTest").GetBoolean(),
+            roseSequence=arg.TryGetProperty("roseSequence",out var staged)&&staged.GetBoolean(),
             dreamhouse=arg.TryGetProperty("dreamhouse",out var cosmetics)&&cosmetics.GetBoolean()};
         File.WriteAllText(Path.Combine(folder,"project.arkwork"),body);
         File.WriteAllBytes(Path.Combine(folder,"job.json"),JsonSerializer.SerializeToUtf8Bytes(job));
@@ -110,11 +111,26 @@ internal sealed partial class MainWindow
     }
     private object? Construction(string action,JsonElement arg)
     {
+        if(action=="rosePackage"){
+            var item=Sample(Path.Combine(Projects,"index.json"));
+            if(item is not JsonElement obj || !obj.GetProperty("rose").TryGetProperty("sequence",out var sequence))
+                throw new InvalidDataException("未安装分系列模板锤文件。");
+            var file=Path.Combine(Projects,"RoseFinish.zip");
+            using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
+            if(stream.Length is < 24 or > 4*1024*1024)
+                throw new InvalidDataException("分系列包大小不符。");
+            var bytes=new byte[stream.Length];
+            stream.ReadExactly(bytes);
+            string digest=Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+            if(digest!=sequence.GetProperty("zipSha256").GetString())
+                throw new InvalidDataException("模板文件与分系列实测记录不一致。");
+            return Convert.ToBase64String(bytes);
+        }
         if(action=="sitePhotos"){
             var key=arg.GetProperty("key").GetString();
             if(key is not ("clock" or "rose"))throw new InvalidDataException("没有对应的实测照片。");
             if(key=="rose" && arg.TryGetProperty("layer",out var layer)
-               && layer.GetString() is "rendered" or "mounted" or "menu"){
+               && layer.GetString() is "rendered" or "mounted" or "menu" or "sequence"){
                 int camera=arg.TryGetProperty("camera",out var n)?n.GetInt32():2;
                 return ReadPhoto(layer.GetString()!,camera);
             }
@@ -131,7 +147,8 @@ internal sealed partial class MainWindow
             }
             var angles=Enumerable.Range(1,9).Where(i=>File.Exists(RosePhoto("mounted",i))
                 && File.Exists(RosePhoto("rendered",i)) && File.Exists(RosePhoto("menu",i))).ToArray();
-            return new {list,images,angles};
+            var sequenceAngles=angles.Where(i=>File.Exists(RosePhoto("sequence",i))).ToArray();
+            return new {list,images,angles,sequenceAngles};
         }
         if(action=="demoProject"){
             var name=arg.GetProperty("key").GetString() switch{
