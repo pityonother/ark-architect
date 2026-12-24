@@ -64,6 +64,42 @@ def skintrace(s):
                 colors=list(s.structure_colors), visible=visible)
 
 
+def read_materials(pairs):
+    """Read the visible material assignments after saving the actor snapshot.
+
+    An actor dye byte does not describe a shader. Only inspect the color
+    parameter for a single uniform mask. Never set a material or a parameter.
+    """
+    mask_index = {f'T_{color}_VT'.casefold(): i for i, color in
+                  enumerate(('Red', 'Green', 'Blue', 'Cyan', 'Magenta', 'Yellow'))}
+    values = []
+    for i, (actor, row) in pairs.items():
+        if row['skin'] == 'None':
+            continue
+        for c in actor.get_components_by_class(U.StaticMeshComponent):
+            if not c.static_mesh or not c.is_visible() or c.hidden_in_game:
+                continue
+            mesh = path(c.static_mesh)
+            for slot, material in enumerate(c.get_materials()):
+                data = dict(id=i, mesh=mesh, slot=slot, material=path(material))
+                values.append(data)
+                if not isinstance(material, U.MaterialInstanceDynamic):
+                    continue
+                try:
+                    data['parent'] = path(material.get_editor_property('parent'))
+                    mask = material.get_texture_parameter_value('ColorizationMask')
+                    data['mask'] = path(mask)
+                    region = mask_index.get(mask.get_name().casefold()) if mask else None
+                    if region is None:
+                        continue
+                    color = material.get_vector_parameter_value('Color' + str(region))
+                    data.update(region=region, dye=int(actor.structure_colors[region]),
+                                rgba=[color.r, color.g, color.b, color.a])
+                except Exception as exc:
+                    data['unavailable'] = type(exc).__name__
+    return values
+
+
 class Trial:
     def __init__(self, ops, folder):
         self.ops = ops
@@ -113,6 +149,14 @@ class Trial:
             raise FileExistsError(file)
         rows = [dict(id=i, **skintrace(s)) for i,(s,_) in self.pairs.items()]
         store(file, rows)
+        # A separate, optional observation. Never change a grade or a native
+        # row based on material defaults. Only for the verified local design.
+        if self.job.get('roseSequence') and label == 'native':
+            try:
+                result = read_materials(self.pairs)
+                store(self.folder/'runtime-materials.json', dict(slots=result))
+            except Exception:
+                U.log_warning('Material readback unavailable: ' + traceback.format_exc()[-350:])
         return dict(label=label, count=len(rows), classes=sum(a['skin']!='None' for a in rows),
                     strings=sum(bool(a['strings']) for a in rows),
                     meshes=len({c['asset'] for a in rows for c in a['visible']}))

@@ -3,9 +3,11 @@ from copy import deepcopy
 import unittest
 
 if __package__:
+    from .worker import engine_activity
     from .report import validate, summarize
     from .verdict import match_upload, compare, rotation_error
 else:
+    from worker import engine_activity
     from report import validate, summarize
     from verdict import match_upload, compare, rotation_error
 
@@ -22,6 +24,14 @@ def actor(name='Floor_C_0'):
 
 
 class TestVerification(unittest.TestCase):
+    def test_fresh_memory_report_only(self):
+        head=b'LogD3D12RHI: Warning: Video memory usage is overbudget by '
+        self.assertIn('2398 MB',engine_activity(head+b'111 MB\n'+head+b'2398 MB (using 6000 MB)'))
+        self.assertIn('显存',engine_activity(b'LogStreaming: XYZ\n'+head+b'500 MB'))
+        self.assertEqual(engine_activity(head+b'0 MB'),'')
+        self.assertEqual(engine_activity(b'LogGameAnalytics: Display: activity'),'')
+        self.assertIn('模型',engine_activity(b'LogStaticMesh: processing'))
+
     def test_rotation(self):
         self.assertLess(rotation_error([0,90,0],[36,90,36]),.001)
         self.assertAlmostEqual(rotation_error([0,0,-179],[0,0,179]),2)

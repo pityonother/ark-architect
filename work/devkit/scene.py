@@ -176,10 +176,7 @@ class Test:
         if None in self.cart:
             raise RuntimeError('存在无法取得放置物品的建筑')
         self.pc.set_view_target_with_blend(self.pawn, 0.)
-        lateral = 52 if self.stage and self.req.get('snapTest') else 0
-        self.record['lateralTrial'] = lateral
-        self.pawn.set_actor_location(U.Vector(38050,28200+lateral,118), False, True)
-        self.pc.set_control_rotation(U.Rotator(0,-4.5,0))
+        self.position_player()
         for cls, n in self.cart.items():
             before = self.quantity(cls)
             for count in range(n-before, 0, -100):
@@ -199,6 +196,12 @@ class Test:
         self.preview = self.tool = None
         self.seen_stands = set()
         self.proceed(self.equip, .7)
+
+    def position_player(self):
+        lateral = 52 if self.stage and self.req.get('snapTest') else 0
+        self.record['lateralTrial'] = lateral
+        self.pawn.set_actor_location(U.Vector(38050,28200+lateral,118), False, True)
+        self.pc.set_control_rotation(U.Rotator(0,-4.5,0))
 
     def equip(self):
         p = T.get_placing_template(self.pc)
@@ -252,7 +255,8 @@ class Test:
         if r != 1:
             raise RuntimeError('游戏拒绝模板整体落点，返回值 '+str(r))
         if self.origin and math.dist(pt,self.origin)>.08:
-            raise RuntimeError('第二段预览原点已变化，停止施工以免两段错位。偏差 %.2f 厘米' % math.dist(pt,self.origin))
+            raise RuntimeError('第 %d 段预览原点偏差 %.2f 厘米，已停止施工以免错位。' %
+                               (self.stage+1, math.dist(pt,self.origin)))
         self.confirmations += 1
         self.press()
         self.proceed(self.placed, 1.0)
@@ -285,16 +289,19 @@ class Test:
         write(self.folder,'ordered-%02d.json'%(self.stage+1),ordered)
         if not p.setting_auto_build_all:
             p.call_method('HandleLeftKeyPress', args=())
-        if not p.setting_auto_build_apply_variant:
+        if bool(p.setting_auto_build_apply_variant) != self.apply_while_building:
             p.call_method('HandleRightKeyHold', args=())
         self.record['started'] = time.time()
         self.record['firstStand'] = self.pawn.get_actor_location().to_tuple()
         self.record['paintEnabled'] = bool(p.setting_auto_build_use_paint)
         self.proceed(self.trigger, .5)
 
+    apply_while_building = True
+
     def trigger(self):
-        if not self.preview.setting_auto_build_all or not self.preview.setting_auto_build_apply_variant:
-            raise RuntimeError('游戏未切换到全部自动建造和应用外观')
+        if (not self.preview.setting_auto_build_all or
+                bool(self.preview.setting_auto_build_apply_variant) != self.apply_while_building):
+            raise RuntimeError('游戏自动建造或应用外观的选项不符')
         self.last = time.monotonic()
         if not self.diagnostic:
             if not self.preview.is_auto_building:
@@ -432,7 +439,7 @@ class Test:
         return dict(index=self.plan['ids'][self.mapping[i]], gameIndex=i, code=code,
                     reason=reason, snap=hit.snapped, parent=path(hit.parent_structure), acceptsUnflipped=accepts)
 
-    def inspect(self):
+    def built_actors(self):
         actors = []
         for s in self.structures():
             if s.get_name() not in self.before:
@@ -446,6 +453,10 @@ class Test:
                                                   if c.static_mesh and c.is_visible() and not c.hidden_in_game],
                                    cosmeticId=int(s.my_custom_cosmetic_structure_skin_id),
                                    cosmeticVariant=int(s.my_custom_cosmetic_structure_skin_variant_id)))
+        return actors
+
+    def inspect(self):
+        actors = self.built_actors()
         findings = compare(self.rows,self.base,actors,self.plan['ids'])
         write(self.folder,'actors-%02d.json'%(self.stage+1),actors)
         self.record['elapsed'] = round(time.time()-self.record['started'],2)
@@ -488,7 +499,12 @@ class Test:
             self.record['confirmed'] = True
             self.proceed(self.next_stage,.9)
             return
+        self.advance()
+
+    def advance(self):
         self.record['remainingAfterComplete'] = len(self.structures())
+        if self.payload.get('roseSequence'):
+            write(self.folder, 'check-%02d.json' % (self.stage+1), self.record)
         total = sum(r['count'] for r in self.completed)
         if self.record['remainingAfterComplete'] != total:
             raise RuntimeError('点击完成后实体数量发生了变化，已停止衔接')

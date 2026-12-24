@@ -1,6 +1,7 @@
 """Run one desktop request in a fresh local 5.8 TestMapArea. No commands come from a template."""
 from pathlib import Path
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -51,6 +52,10 @@ def locate():
 
 def engine_activity(chunk):
     """Describe fresh log evidence only. Never infer a collision from idle time."""
+    vram = re.findall(rb'LogD3D12RHI: Warning: Video memory usage is overbudget by ([0-9]{1,7}) MB',chunk)
+    if vram and int(vram[-1]) > 0:
+        return ('DevKit 报告显存超出预算 %d MB，施工和皮肤加载可能变慢。'
+                '可稍后再运行其他占用显存的程序。' % int(vram[-1]))
     if any(k in chunk for k in (b'LogSkeletalMesh:', b'LogStaticMesh:', b'LogAnimationCompression:')):
         return 'DevKit 日志显示正在处理模型或动作资源'
     if b'LogNiagara:' in chunk:
@@ -68,6 +73,7 @@ class Worker:
         self.started = time.time()
         self.proc = self.server = self.play = self.config = self.baseline = None
         self.cosmetics = None
+        self.sequence = False
         self.log = self.folder/'adk.log'
         self.cancel = self.folder/'cancel'
         self.scene = self.folder/'scene.json'
@@ -88,6 +94,16 @@ class Worker:
         self.total = validate(job)
         if job['id']!=self.folder.name or self.scene.exists():
             raise ValueError('仅能启动一份全新的验证任务')
+        if job.get('roseSequence') is True:
+            from rose_sequence import prepare
+            converted = prepare(job)
+            if validate(converted) != self.total:
+                raise ValueError('分段件数与原稿不符')
+            dump(self.folder/'source-job.json', job)
+            job = converted
+            dump(self.folder/'job.json', job)
+            self.sequence = True
+            self.info['roseSequence'] = True
         self.info.update(total=self.total,stageCount=len(job['parts']),fingerprint=job.get('fingerprint',''),
                          name=job['parts'][0]['template']['name'],ledge=job.get('ledge',False))
         self.server,project,exe,version = locate()
@@ -199,11 +215,16 @@ assert owned_world and owned_world.get_path_name()=={world!r}, '无法核对当�
 
     def run(self):
         self.status('launch','正在交给角色手中的原版模板锤')
+        modules = ('verdict.py', 'scene.py')
+        entry = 'launch'
+        if self.sequence:
+            modules += ('rose_sequence.py', 'finish_sequence.py')
+            entry = 'launch_sequence'
         source = self.code(playing=True)+f"""module=Path({str(MODULE)!r})
 ns={{}}
-for f in ('verdict.py','scene.py'):
+for f in {modules!r}:
     exec(compile((module/f).read_text('utf-8'),f,'exec'),ns)
-RESULT=ns['launch'](ops,folder)
+RESULT=ns[{entry!r}](ops,folder)
 """
         result = self.server.t_run_python(code=source,timeout_s=180)['result']
         if result['pid']!=self.proc.pid:
@@ -223,7 +244,7 @@ RESULT=ns['launch'](ops,folder)
                 raise TimeoutError('场景超过预期最长时间，保留最后的施工记录')
             try:
                 progress = load(self.folder/'progress.json')
-                key = (progress.get('stage'),progress.get('built'),progress.get('phase'))
+                key = (progress.get('stage'),progress.get('built'),progress.get('phase'),progress.get('applied'))
                 if key!=last:
                     last,changed,activity = key,now,''
                 with self.log.open('rb') as stream:
@@ -243,10 +264,15 @@ RESULT=ns['launch'](ops,folder)
         self.summary=write_summary(self.folder)
         if self.cosmetics and self.summary['verified'] and not self.cancel.exists():
             try:
-                self.cosmetics.follow(self,MODULE,load,dump)
+                if self.sequence:
+                    from rose_sequence import verify_finished
+                    verify_finished(self,MODULE,load,dump)
+                else:
+                    self.cosmetics.follow(self,MODULE,load,dump)
             except Exception as exc:
                 traceback.print_exc()
-                self.warnings.append('原生施工结果已保留，独立变体试验未完成。'+str(exc)[:180])
+                note = '完工外观核对未完成。' if self.sequence else '独立变体试验未完成。'
+                self.warnings.append('原生施工结果已保留，'+note+str(exc)[:180])
 
     def close(self):
         if not self.proc:

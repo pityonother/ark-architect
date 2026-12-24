@@ -72,6 +72,10 @@ def summarize(scene):
                 moves=len(scene.get('moves',[])), maxPosition=0, maxDegrees=0, unexpected=0,
                 observedPaint=0,paintDifferences=[],observedVariants=0,variantDifferences=[],
                 observedCosmetics=0,cosmeticDifferences=[],observedSkinVariants=0,skinVariantDifferences=[])
+    if scene.get('roseSequence'):
+        root['roseSequence'] = True
+        root['observedIndices'] = [p[0] for s in scene['stages']
+                                   for p in s.get('comparison',{}).get('pairs',[])]
     for order,r in enumerate(scene['stages'],1):
         c = r.get('comparison',{})
         row = {key:r.get(key) for key in
