@@ -383,6 +383,8 @@ export class Stage{
   // Elevate the camera for shallow, horizontal elements.
   const dir=new T.Vector3(1.6,size.y<.3*Math.max(size.x,size.z)?1.8:.72,1.05).normalize()
   if(size.x>size.z*3.5&&size.y>size.z)dir.set(.45,.42,1.5).normalize()
+  // The default orbit sees only the identical soffit on sloped roofs.
+  if(/^roof(?:_|$)/i.test(this.active.tag))dir.set(-1.6,1.85,.30).normalize()
   cam.position.copy(dir).multiplyScalar(diag*4);cam.lookAt(0,0,0);cam.updateMatrixWorld()
   const extent=this.bounds.clone().translate(this.group.position).applyMatrix4(cam.matrixWorldInverse).getSize(new T.Vector3())
   cam.near=diag*.003;cam.far=diag*42

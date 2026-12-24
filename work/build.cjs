@@ -9,7 +9,7 @@ fs.mkdirSync('../outputs',{recursive:true})
 if(!process.env.ARK_MATERIAL_SHELL)fs.copyFileSync('snap/showcase.json','../outputs/Tek-Courtyard.json')
 if(!process.env.ARK_MATERIAL_SHELL)fs.copyFileSync('snap/starter.json','../outputs/Tek-Glasshouse-3x3.json')
 let file=process.env.ARK_HTML||'../outputs/ARK-Architect.html'
-let html=read('src/index.html').replace('/*STYLE*/',()=>read('src/style.css')+'\n'+read('terrain/style.css')+'\n'+read('wikily/gallery.css')+'\n'+read('tiers/review.css')+'\n'+read('skins/studio.css')).replace('/*BUNDLE*/',()=>bundle.replaceAll('</script','<\\/script')).replace('@@DATA@@',()=>encode(JSON.stringify(data))).replace('@@MESH@@',()=>skins.bin.length?encode(skins.bin):'')
+let html=read('src/index.html').replace('/*STYLE*/',()=>read('src/style.css')+'\n'+read('terrain/style.css')+'\n'+read('wikily/gallery.css')+'\n'+read('tiers/review.css')+'\n'+read('skins/studio.css')+'\n'+read('atelier/atelier.css')).replace('/*BUNDLE*/',()=>bundle.replaceAll('</script','<\\/script')).replace('@@DATA@@',()=>encode(JSON.stringify(data))).replace('@@MESH@@',()=>skins.bin.length?encode(skins.bin):'')
 const terrainBlock=(id,file)=>'<script type="application/octet-stream" id="'+id+'">'+fs.readFileSync('terrain/'+file+'.gz').toString('base64')+'</script>'
 const terrain=terrainBlock('scenery-world','scenery')+Object.keys(data.atlas.areas).map(k=>
  terrainBlock('map-'+k,k)+terrainBlock('foliage-'+k,'foliage-'+k)+terrainBlock('scenery-'+k,'scenery-'+k)).join('')

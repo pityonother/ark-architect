@@ -21,7 +21,7 @@ const tints=require('../skins/deluxe.cjs').pigments('output/skins/index')
 // Snapshot the small mask-channel lookup without archiving raw material dumps.
 if(!fs.existsSync('output/skins/index'))throw Error('Missing local skin catalog directory')
 fs.writeFileSync('output/skins/index/deluxe-dyes.json',JSON.stringify(tints))
-write('styles.css',['src/style.css','terrain/style.css','wikily/gallery.css','tiers/review.css','skins/studio.css','desktop/desktop.css','desktop/lab.css'].map(read).join('\n'))
+write('styles.css',['src/style.css','terrain/style.css','wikily/gallery.css','tiers/review.css','skins/studio.css','atelier/atelier.css','desktop/desktop.css','desktop/lab.css'].map(read).join('\n'))
 for(const [name,entry]of Object.entries({bootstrap:'desktop/runtime.js',editor:'src/app.js',viewer:'desktop/viewer.js'})){
  if(!fs.existsSync(entry))continue
  es.buildSync({absWorkingDir:process.cwd(),entryPoints:[entry],bundle:true,format:'iife',minify:true,write:true,outfile:path.join(out,name+'.js'),

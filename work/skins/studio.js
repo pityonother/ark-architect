@@ -265,7 +265,8 @@ export class Studio{
  details(){
   const a=this.choice,g=a.group,lib=this.lib,meta=lib.meta(g),s=lib.sets[a.s],list=g.family,index=list.indexOf(g)
   const host=lib.paths(a)[0]
-  const matches=this.selection.filter(e=>lib.can(a,e)||(a.decor&&lib.box(e)))
+  const atelier=this.app.inAtelier?.()
+  const matches=this.selection.filter(e=>lib.can(a,e)||(!atelier&&a.decor&&lib.box(e)))
   const example=matches.length?lib.apply(matches[0],a,true):a.decor?lib.makeBox(a):null
   const seen=example&&lib.observedCount(example)
   const star=this.favor(g)
@@ -295,6 +296,7 @@ export class Studio{
   $('Details').querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>this.select(lib.looks[+b.dataset.choice]))
   const replace=matches.length?'<button id="skinApply" class="'+(a.decor?'':'primary')+'">应用到所选 '+matches.length+' 件</button>':''
   let hint=a.decor?'指向构件表面或空地，单击连续摆放。':matches.length?'仅修改匹配的构件，跳过温室和锁定件。':host?'先在建筑中选中匹配的构件，或直接放置一件。':'缺少对应的本机构件，当前仅供预览。'
+  if(atelier)hint='仅替换同类型构件外观，保留箱体、位置和旋转。含扩展参数时仅允许同系列切换。'
   if(a.readOnly)hint='分件预览会逐项切换主体或饰条。模组使用独立的参数格式，暂不写入建筑。'
   else if(a.fx)hint='本机外观与特效参数，光照和粒子运动为近似预览。'
   else if(a.partial)hint='仅显示可读取的静态部分，动态特效或个别材质可能缺失。'
@@ -302,7 +304,7 @@ export class Studio{
   if(a.decor&&matches.some(e=>!lib.can(a,e)))hint='应用时将同步更换所选装饰箱的尺寸，保留位置和旋转。'
   h('Actions','<div class="skinActionHelp">'+esc(hint)+'</div><div>'+replace+(host?
    '<button id="skinPlace" class="'+(!a.decor&&matches.length?'':'primary')+'">'+(a.decor?'用'+boxName(a.tag)+'装饰箱放置':'放置新构件')+'</button>':'<button disabled>仅供预览</button>')+'</div>')
-  if($('Place'))on('Place',()=>this.start())
+  if($('Place')){if(atelier)$('Place').hidden=true;else on('Place',()=>this.start())}
   if($('Apply'))on('Apply',()=>{
    $('Dialog').close();this.app.apply(a)
   })

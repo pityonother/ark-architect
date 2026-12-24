@@ -4,6 +4,7 @@ import {readdirSync, readFileSync, existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseTemplate, stringifyTemplate, makeEntry} from '../exchange/exchange.js'
 import {parseBinary} from '../exchange/native.js'
+import {encodeNative} from '../exchange/writer.js'
 import {palette, skins, checkPaint, colorSlots, setColor, allowedSlots, paintMask,
         skinOptions, currentSkin, applySkin, linearToHex, hexToLinear, clearPaint} from './paint.js'
 
@@ -100,11 +101,49 @@ test('Wikily JSON fixtures reproduce every observed paint and skin preset',t=>{
   assert.equal(out.painted,39)
   assert.equal(out.unmatched+out.blocked,0)
 })
+// The workshop's own skin-binding experiment is not a native holdout.
+// Its VRT-only records intentionally carry colors that are inactive on
+// the bare host. Verify preservation, never infer that those slots can
+// be freshly painted. Match the full archived bytes, not a filename.
+const trial=new URL('../../outputs/方舟工坊实测/绯蔷宫完工重选/模板锤/00-MenuTest18.template',import.meta.url)
+const generated=existsSync(trial)?readFileSync(trial):null
+test('the 18-piece skin-binding experiment keeps inactive dye channels and standalone VRTs',{skip:!generated},()=>{
+  const doc=parseBinary(generated)
+  assert.equal(doc.entries.length,18)
+  const edited=structuredClone(doc)
+  let hidden=0,changed=0
+  for (const e of edited.entries) {
+    assert.deepEqual(checkPaint(e).errors,[])
+    assert.match(e.skinData.stringParams[0],/^VRT\^\d+$/)
+    const slots=allowedSlots(e),before=colorSlots(e)
+    for(const [slot,id] of before.entries()) if(id&&!slots.includes(slot)){
+      assert.equal(setColor(e,slot,id),false)
+      hidden++
+    }
+    if(before.some(Boolean)){
+      assert.equal(setColor(e,slots[0],5),true)
+      const expected=before.slice()
+      expected[slots[0]]=5
+      assert.deepEqual(e.colors,expected)
+      changed++
+    }
+  }
+  assert.equal(hidden,24)
+  assert.equal(changed,15)
+  const restored=parseBinary(encodeNative(edited))
+  assert.deepEqual(restored,edited)
+  assert.deepEqual(restored.entries.map(e=>e.skinData),doc.entries.map(e=>e.skinData))
+})
 test('read-only local holdouts, excluding any duplicate JSON by exact contents',{skip:!existsSync(dir)},t=>{
   const seen=new Set(examples.map(stringifyTemplate))
   const holdout=[]
   for (const f of readdirSync(dir).filter(f=>f.endsWith('.template'))) {
-    const doc=parseBinary(readFileSync(join(dir,f)))
+    const bytes=readFileSync(join(dir,f))
+    if(generated?.equals(bytes)){
+      t.diagnostic('Separately verified byte-identical synthetic skin-binding experiment')
+      continue
+    }
+    const doc=parseBinary(bytes)
     const key=stringifyTemplate(doc)
     if(seen.has(key)) continue
     seen.add(key)

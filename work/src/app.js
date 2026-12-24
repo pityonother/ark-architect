@@ -1,4 +1,6 @@
 import {baseEntry,baseTemplate,hasSkin} from '../exchange/base.js'
+import {Workbench} from '../atelier/workbench.js'
+import {encodeNative} from '../exchange/writer.js'
 import {Studio} from '../skins/studio.js'
 import {Appearances} from '../skins/render.js'
 import {boxTag} from '../skins/library.js'
@@ -12,7 +14,7 @@ import {createGallery} from '../wikily/gallery.js'
 import {readStages,validLayers,gtpLayersFromText} from '../terrain/assembly.js'
 import {TerrainDesk} from '../terrain/desk.js'
 import {gunzipSync,strFromU8} from 'fflate'
-import {createIcons,FolderOpen,ChevronDown,Undo2,Redo2,CircleHelp,Plus,FolderInput,Save,Hammer,Search,MousePointer2,Box,Move,Grid2X2,RotateCw,Trash2,Scan,Images,House,ScanLine,Grid3X3,Maximize,Camera,Layers,Boxes,SunMedium,X} from 'lucide'
+import {createIcons,FolderOpen,ChevronDown,Undo2,Redo2,CircleHelp,Plus,FolderInput,Save,Hammer,Search,MousePointer2,Box,Move,Grid2X2,RotateCw,Trash2,Scan,Images,House,ScanLine,Grid3X3,Maximize,Camera,Layers,Boxes,Palette,SunMedium,X} from 'lucide'
 import {checkPlacement} from '../collision/collision.js'
 import {simulate} from '../order/simulate.js'
 import {analyze} from '../order/analyze.js'
@@ -43,7 +45,7 @@ const view=new View($('world'),data,binary.buffer)
 window.addEventListener('error',e=>{if(!$('loading'))toast(e.message)})
 for(let b of document.querySelectorAll('button[data-ico]')){const i=document.createElement('i');i.dataset.ico=b.dataset.ico;b.removeAttribute('data-ico');b.classList.add('iconbutton');b.append(i)}
 for(const el of document.querySelectorAll('[data-ico]'))el.dataset.ico=el.dataset.ico.replace(/([a-z0-9])([A-Z])/g,'$1-$2')
-createIcons({nameAttr:'data-ico',icons:{FolderOpen,ChevronDown,Undo2,Redo2,CircleHelp,Plus,FolderInput,Save,Hammer,Search,MousePointer2,Box,Move,Grid2X2,RotateCw,Trash2,Scan,Images,House,ScanLine,Grid3X3,Maximize,Camera,Layers,Boxes,SunMedium,X}})
+createIcons({nameAttr:'data-ico',icons:{FolderOpen,ChevronDown,Undo2,Redo2,CircleHelp,Plus,FolderInput,Save,Hammer,Search,MousePointer2,Box,Move,Grid2X2,RotateCw,Trash2,Scan,Images,House,ScanLine,Grid3X3,Maximize,Camera,Layers,Boxes,Palette,SunMedium,X}})
 const sampleIds=[405,2054,1459,452,452],names=['海岸木屋与温室','山坡双层住宅','星形交易中心','GTP HQ 3.0','GTP 下沉地板','棱光庭院'],authors=['Minena','Mitchell.o','Night Sky Trading','Gingarella','Gingarella']
 const sampleURL=i=>'https://wikily.gg/zh-cn/ark-survival-ascended/building-templates/templates/'+(gallery?.lookup(i)?.w.id||sampleIds[i])
 const validRef=r=>Number.isInteger(r)&&names[r]||gallery?.lookup(r)?r:-1
@@ -95,10 +97,13 @@ if(!skins)$('skinOpen').style.display='none'
 const isBox=p=>boxTag(db[p]?.tag)
 const activeBox=()=>tool==='build'&&isBox(brush)
 const withLooks=template=>skins&&template.entries.some(e=>e.skin&&e.skin!=='None'&&!isProtected(e.structure,db[e.structure]))
+let atelier=null
 const skinStudio=skins?new Studio(skins,{
  toast,
- selection:()=>editable().map(i=>E()[i]),
+ inAtelier:()=>atelier?.editing,
+ selection:()=>atelier?.editing?atelier.selection():editable().map(i=>E()[i]),
  start:a=>{
+  if(atelier?.editing)return atelier.changeLook(a)
   const host=skins.lib.paths(a)
   const path=host.find(p=>p===E()[head()]?.structure)||host.find(p=>tierName(p)===$('tier').value&&meshes[p])||host.find(p=>meshes[p])||host[0]
   if(!path)return toast('该皮肤缺少适配构件')
@@ -106,6 +111,7 @@ const skinStudio=skins?new Studio(skins,{
   toast(a.decor?'已匹配'+label(path)+' · 在画面中单击摆放':'已匹配'+label(path)+' · 指向吸附点放置')
  },
  apply:a=>{
+  if(atelier?.editing)return atelier.changeLook(a)
   const lib=skins.lib,ids=editable().filter(i=>lib.can(a,E()[i])||a.decor&&lib.box(E()[i]))
   if(!ids.length)return toast('所选构件没有匹配的可编辑对象')
   skins.enabled=true
@@ -114,6 +120,21 @@ const skinStudio=skins?new Studio(skins,{
   toast('已应用 '+ids.length+' 件'+(selected.size>ids.length?' · 已跳过 '+(selected.size-ids.length)+' 件':'')+' · 保留原位置和旋转')
  }
 }):null
+if(!skins)$('atelierOpen').style.display='none'
+else on('atelierOpen',()=>{
+ if(clock){stopPlay();planning()}
+ atelier??=new Workbench({
+  view,skins,studio:skinStudio,
+  source:()=>({t,locked:new Set(locked),picked:[...selected]}),
+  commit:(next,demo)=>{
+   skins.enabled=true
+   if(demo)load(next)
+   else{choose([]);setTool('pick');edit(()=>{t=next})}
+   toast('已应用 '+next.name+' · 可撤销，示例库原件不变')
+  }
+ })
+ atelier.open()
+})
 function brushEntry(loc,rot){
  const e=makeEntry(brush,loc,rot)
  if(tool==='build'&&skinBrush&&brushSource?.structure===brush&&skins.lib.resolve(brushSource)===skinBrush)
@@ -997,7 +1018,7 @@ function exportDialog(){
  '<label>导出范围<select id="range">'+opt('added','可编辑构件 · 排除锁定底图')+opt('all','全部构件，含锁定底图')+(selected.size?opt('select','仅选中构件，含锁定项'):'')+'</select></label>'+
  (custom?'<label>外观<select id="skExport">'+opt('all','保留全部皮肤 · 含未实测变体')+opt('observed','仅保留有同款模板记录的皮肤')+opt('bare','仅导出基础建筑和箱体')+'</select></label><div id="skExportNote"></div>':'')+
   '<div id="exportVersion" class="note" hidden></div><p>'+(custom?'当前工程带有皮肤，导出沿用工程顺序。分段 ZIP 始终使用工程原有的外观。':'整栋与示例库换材结果完全一致时自动采用施工版，局部和锁定工程保留当前顺序。')+''+(analysis?'全工程施工推演待核 '+analysis.plan.pending.length+' 件，碰撞提示 '+analysis.collisions.issues.length+' 对。':'可先用右侧「检查」复核支撑和碰撞。')+'</p><div id="exportSummary"></div><textarea id="json" readonly></textarea><div id="exportMsg" class="note">在 PC 版方舟模板锤的模板选择界面使用 Import。文件不写入游戏存档。</div>'+
- row(btn('getJSON','下载 JSON')+btn('copyJSON','复制模板锤数据','primary'))+
+ row(btn('getNative','保存 .template')+btn('getJSON','下载 JSON')+btn('copyJSON','复制模板锤数据','primary'))+
  (desktop?.directStages?btn('allStages','按工程分组导出分段 ZIP · 保留外观','whole primary'):'')+
  btn('goStages','超过 2,000 件，转到分段导出','whole primary'))
  let revision=0,edition=null
@@ -1026,10 +1047,10 @@ function exportDialog(){
    $('goStages').classList.toggle('primary',$('allStages').hidden)
    txt('goStages','查看分段或调整对位')
   }
-  $('getJSON').disabled=$('copyJSON').disabled=!!a.errors.length||!n||n>2000
+  $('getNative').disabled=$('getJSON').disabled=$('copyJSON').disabled=!!a.errors.length||!n||n>2000
   if(a.errors.length&&n<=2000||!n||n!==E().length||locked.size||$('range').value==='select'||!data.fleet||custom)return
   const box=$('exportVersion')
-  $('getJSON').disabled=$('copyJSON').disabled=true
+  $('getNative').disabled=$('getJSON').disabled=$('copyJSON').disabled=true
   try{
    const out=await versioned(data.fleet,stringifyTemplate(section),'.json')
    if(revision!==token||$('exportVersion')!==box||section!==t)return
@@ -1050,7 +1071,7 @@ function exportDialog(){
     }
    }
    $('getJSON').disabled=edition?false:!!a.errors.length||n>2000
-   $('copyJSON').disabled=$('getJSON').disabled||$('copyJSON').hidden
+   $('getNative').disabled=$('copyJSON').disabled=$('getJSON').disabled||$('copyJSON').hidden
   }catch(err){if($('exportVersion')===box&&revision===token){box.hidden=false;box.textContent=err.message}}
  }
  $('range').onchange=update
@@ -1058,6 +1079,11 @@ function exportDialog(){
  update()
  on('goStages',()=>{close();setPanel('terrain');terrain.changePage('stage')})
  if($('allStages'))on('allStages',()=>desktop.directStages().catch(e=>toast(e.message)))
+ on('getNative',()=>{
+  try{download(encodeNative(parseTemplate($('json').value)),'.template','application/octet-stream')
+   txt('exportMsg','已生成原生模板锤文件，按本次导出范围与外观选项写入。')}
+  catch(e){txt('exportMsg',e.message+' 可改用 JSON。')}
+ })
  on('getJSON',()=>edition?download(edition.content,edition.filename,edition.type):download($('json').value,'.json'))
  on('copyJSON',async()=>{
   const copy=$('json');copy.focus();copy.select()
@@ -1084,6 +1110,7 @@ window.addEventListener('keydown',e=>{
  if(/input|select|textarea/i.test(e.target.tagName))return
  const ctrl=e.ctrlKey||e.metaKey,k=e.key.toLowerCase()
  if(!ctrl&&activeBox()&&['q','e'].includes(k)){e.preventDefault();adjustBox(0,(k==='q'?-1:1)*(e.shiftKey?10:1));return}
+ if(!ctrl&&k==='j'&&skins){e.preventDefault();$('atelierOpen').click();return}
  if(!ctrl&&k==='k'&&skinStudio){e.preventDefault();skinStudio.open(skinBrush);return}
  let fn=ctrl?({z:()=>e.shiftKey?$('redo').click():$('undo').click(),y:()=>$('redo').click(),s:()=>$('save').click(),a:allVisible,d:()=>{if(editable().length)arrayDialog(true)},o:()=>importDialog()})[k]:
  ({l:()=>$('look').click(),h:()=>$('guide').click(),c:()=>$('pieces').click(),f:()=>fit(view.mode,selected),q:()=>cyclePoint(-1),e:()=>cyclePoint(1),r:turn,v:cancelTool,m:moveTool,b:()=>selected.size===1?selectSame(E()[head()]):selectPath(brush,skinBrush),tab:()=>$('focus').click(),escape:()=>!$('lookPanel').hidden?$('lookClose').click():tool==='pick'?choose([]):cancelTool(),delete:remove})[k]
