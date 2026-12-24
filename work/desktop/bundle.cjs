@@ -28,4 +28,13 @@ for(const [name,entry]of Object.entries({bootstrap:'desktop/runtime.js',editor:'
   target:'chrome120',legalComments:'inline',define:{'__ARK_DESKTOP_BUILD__':'true','__ARK_SKIN_DYES__':JSON.stringify(tints)}})
 }
 write('licenses.txt',['three','lucide','fflate'].map(n=>n+'\n'+read('node_modules/'+n+'/LICENSE')).join('\n\n'))
+const history=path.join(out,'..','DevKit','inspector')
+fs.mkdirSync(history,{recursive:true})
+// Just a path-to-resource lookup. Mesh bytes stay in resources.pack.
+const paths=Object.fromEntries(Object.entries(JSON.parse(read('output/skins/index/all-shapes.json'))).map(([p,obj])=>[p,obj.key]))
+fs.writeFileSync(path.join(history,'mesh-paths.gz'),require('node:zlib').gzipSync(JSON.stringify(paths)))
+for(const f of ['placements.html','placements.css'])fs.copyFileSync('devkit/rose-map/'+f,path.join(history,f))
+es.buildSync({entryPoints:['devkit/rose-map/placements.js'],bundle:true,format:'iife',minify:true,
+ outfile:path.join(history,'placements.js'),target:'es2021',legalComments:'eof'})
+fs.copyFileSync(path.join(out,'licenses.txt'),path.join(history,'licenses.txt'))
 console.log('Desktop client',fs.readdirSync(out).map(f=>[f,fs.statSync(path.join(out,f)).size]))

@@ -92,7 +92,7 @@ function part(title,id){
 }
 let step=0
 function show(n){
- step=Math.max(0,Math.min(8,n))
+ step=Math.max(0,Math.min(acts.length-1,n))
  const s=acts[step]
  const done=acts.slice(0,step+1).reduce((a,b)=>a+b.count,0)
  for(const [k,b] of Array.from(nav.children).entries())b.setAttribute('aria-pressed',k===step)
@@ -107,7 +107,7 @@ function show(n){
  const angle=s.pitch==null?'':(s.pitch<0?'俯视 ':'仰视 ')+Math.abs(s.pitch).toFixed(1)+'°'
  byId('note').textContent='本锤 '+s.count+' 件，'+s.skinned+' 件使用皮肤。实测站位 X '+s.stand[0]+'，Y '+s.stand[1]+'，'+angle+'。模板原点相对第一锤偏移（'+s.offset.join('，')+'）厘米，文件中已经换算好，不要再手工平移。'
  byId('prev').disabled=step===0
- byId('next').disabled=step===8
+ byId('next').disabled=step===acts.length-1
 }
 acts.forEach((s,i)=>{
  const b=document.createElement('button')

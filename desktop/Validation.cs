@@ -11,6 +11,27 @@ internal sealed partial class MainWindow
     private static readonly Regex JobId=new(@"\A\d{8}-\d{6}-[0-9a-f]{8}\z", RegexOptions.CultureInvariant);
     private string Runs=>Path.Combine(options.Workspace,"DevKit");
     private string Projects=>Path.Combine(options.Home,"Projects");
+    private string Study=>Path.GetFullPath(Path.Combine(options.Home,"..","方舟工坊实测","绯蔷宫双锤研究"));
+
+    // Accept a fixed report key, never a caller-supplied filename, protocol or command.
+    private string ReportFile(string? report, string? jobId=null)
+    {
+        var parts=report switch {
+            "manual"=>new[]{Study,"绯蔷宫施工手册.html"},
+            "palace"=>new[]{Study,"逐件核查","构件实录.html"},
+            "comparison"=>new[]{Study,"同机位对照","绯蔷宫实景对照.html"},
+            "run" when !string.IsNullOrWhiteSpace(jobId)=>new[]{
+                RunFolder(jobId)??throw new InvalidDataException("查不到该次实测。"),"构件实录.html"},
+            _=>throw new InvalidDataException("没有对应的本机核对页。")
+        };
+        string path=parts[0];
+        foreach(string name in parts.Skip(1)){
+            if(!Directory.Exists(path)||File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+                return "";
+            path=Path.Combine(path,name);
+        }
+        return File.Exists(path)&&!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)?path:"";
+    }
     private string RosePhoto(string layer,int index)
     {
         if(index<1||index>9)throw new InvalidDataException("机位编号超出范围。");
@@ -98,6 +119,8 @@ internal sealed partial class MainWindow
         var job=new {id,parts,fingerprint,ledge=arg.GetProperty("ledge").GetBoolean(),
             snapTest=arg.GetProperty("snapTest").GetBoolean(),
             roseSequence=arg.TryGetProperty("roseSequence",out var staged)&&staged.GetBoolean(),
+            roseCompact=arg.TryGetProperty("roseCompact",out var compact)&&compact.GetBoolean(),
+            labSpeed=arg.TryGetProperty("quick",out var quick)&&quick.GetBoolean()?"quick":"stock",
             dreamhouse=arg.TryGetProperty("dreamhouse",out var cosmetics)&&cosmetics.GetBoolean()};
         File.WriteAllText(Path.Combine(folder,"project.arkwork"),body);
         File.WriteAllBytes(Path.Combine(folder,"job.json"),JsonSerializer.SerializeToUtf8Bytes(job));
@@ -111,11 +134,21 @@ internal sealed partial class MainWindow
     }
     private object? Construction(string action,JsonElement arg)
     {
+        if(action=="hammerReport"){
+            string file=ReportFile(arg.GetProperty("key").GetString(),
+                arg.TryGetProperty("job",out var task)?task.GetString():null);
+            if(file.Length==0)throw new FileNotFoundException("缺少对应的核对页，请保留工坊旁的实测目录。");
+            if(options.TestFolder==null)Process.Start(new ProcessStartInfo(file){UseShellExecute=true});
+            return true;
+        }
         if(action=="rosePackage"){
             var item=Sample(Path.Combine(Projects,"index.json"));
             if(item is not JsonElement obj || !obj.GetProperty("rose").TryGetProperty("sequence",out var sequence))
                 throw new InvalidDataException("未安装分系列模板锤文件。");
-            var file=Path.Combine(Projects,"RoseFinish.zip");
+            bool compact=arg.TryGetProperty("compact",out var five)&&five.GetBoolean();
+            if(compact)sequence=Sample(Path.Combine(Projects,"rose-five.json"))
+                ??throw new InvalidDataException("未安装五锤核对信息。");
+            var file=Path.Combine(Projects,compact?"RoseFive.zip":"RoseFinish.zip");
             using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
             if(stream.Length is < 24 or > 4*1024*1024)
                 throw new InvalidDataException("分系列包大小不符。");
@@ -148,7 +181,10 @@ internal sealed partial class MainWindow
             var angles=Enumerable.Range(1,9).Where(i=>File.Exists(RosePhoto("mounted",i))
                 && File.Exists(RosePhoto("rendered",i)) && File.Exists(RosePhoto("menu",i))).ToArray();
             var sequenceAngles=angles.Where(i=>File.Exists(RosePhoto("sequence",i))).ToArray();
-            return new {list,images,angles,sequenceAngles};
+            var compact=File.Exists(Path.Combine(Projects,"RoseFive.zip"))?
+                Sample(Path.Combine(Projects,"rose-five.json")):null;
+            var reports=new[]{"manual","palace","comparison"}.Where(k=>ReportFile(k).Length>0).ToArray();
+            return new {list,images,angles,sequenceAngles,compact,reports};
         }
         if(action=="demoProject"){
             var name=arg.GetProperty("key").GetString() switch{
@@ -176,6 +212,7 @@ internal sealed partial class MainWindow
             return running;
         }
         return new {id=Path.GetFileName(path),worker,running,cancelled=File.Exists(cancel),
+                    hasReport=!running&&ReportFile("run",Path.GetFileName(path)).Length>0,
                     progress=Sample(Path.Combine(path,"progress.json")),summary=Sample(Path.Combine(path,"summary.json"))};
     }
 }

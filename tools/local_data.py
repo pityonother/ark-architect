@@ -73,6 +73,7 @@ def inputs(profile):
         for src in inputs('all'):
             if src.is_relative_to(WORK):yield src
         yield WORK/'output/skins/index/deluxe-dyes.json'
+        yield WORK/'output/skins/index/all-shapes.json'
         thumbnails=read(THUMBS/'index.json')
         yield THUMBS/'index.json'
         for thumb in sorted(set(thumbnails.values())):
@@ -80,6 +81,8 @@ def inputs(profile):
             yield THUMBS/(thumb+'.webp')
         for name in FILES:yield LIVE/name
         yield from comparison_photos(LIVE)
+        from recording_assets import case_studies
+        yield from case_studies(LIVE.parent/'方舟工坊实测')
         active=library_of(LIVE)
         if active.parent!=LIBS or not re.fullmatch('[a-f0-9]{24}',active.name):
             raise ValueError('Unexpected resource location')

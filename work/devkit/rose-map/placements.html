@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; base-uri 'none'; object-src 'none'">
+<title>绯蔷宫 · 构件实录</title>
+<link rel="stylesheet" href="placements.css"><link rel="icon" href="data:,">
+</head><body>
+<header>
+ <div class="brand"><i data-icon="box"></i><b>方舟工坊</b><span> / </span><a href="../绯蔷宫施工手册.html">绯蔷宫</a><span> / </span>构件实录</div>
+ <nav><a href="../同机位对照/绯蔷宫实景对照.html">实景对照 <i data-icon="external"></i></a>
+ <a href="../代码核对/原版模板锤皮肤逻辑.html">原版逻辑</a><a href="逐件实录.csv" download>导出总表 <i data-icon="save"></i></a></nav>
+</header>
+<div id="warn" role="alert" hidden></div>
+<main>
+<aside>
+ <section class="filters">
+  <label for="run">施工记录</label><select id="run"></select>
+  <div class="search"><i data-icon="find"></i><input id="needle" placeholder="#366、灯、VRT^59 或模型名" autocomplete="off" aria-label="查找构件"><button id="clear" aria-label="清空搜索"><i data-icon="clear"></i></button></div>
+  <div class="pair"><select id="stage" aria-label="选择锤次"></select><select id="kind" aria-label="核对状态"><option value="all">全部状态</option><option value="diff">有差异</option><option value="miss">未建成或未对位</option><option value="match">完整吻合</option><option value="box">小装饰箱</option><option value="bare">无皮肤件</option><option value="menu">完工扫描过</option></select></div>
+ </section>
+ <div class="listHead"><span id="found"></span><select id="sorting" aria-label="列表顺序"><option value="built_idx">建造顺序</option><option value="id">原稿编号</option><option value="upload_idx">上传顺序</option><option value="file_idx">文件顺序</option></select></div>
+ <div id="items" tabindex="0" role="listbox" aria-label="构件列表"></div>
+ <div class="pages"><button id="prevPage" aria-label="上一页"><i data-icon="left"></i></button><span id="page"></span><button id="nextPage" aria-label="下一页"><i data-icon="right"></i></button></div>
+</aside>
+<article id="detail" aria-busy="true">
+ <div id="empty">正在打开本机实录…</div>
+ <div id="focus" hidden>
+  <div class="title">
+   <div><div id="eyebrow"></div><h1><span id="serial"></span><span id="caption"></span></h1><p id="subtitle"></p></div>
+   <div class="buttons"><button id="raw" title="复制完整的结构化数据"><i data-icon="copy"></i><span>复制记录</span></button><span id="grade"></span></div>
+  </div>
+  <div id="phase" hidden></div>
+  <div id="problem" hidden></div>
+  <div class="canopy">
+   <div id="stage3d" tabindex="0" aria-label="两件网格的同步三维视图，拖动旋转，滚轮缩放">
+    <canvas id="model"></canvas>
+    <div class="pane first"><div>现场模型 <b id="realCount"></b></div><small id="actualName"></small></div>
+    <div class="pane second"><div id="refName">参照模型</div><small id="wishName"></small></div>
+    <div class="divider"></div>
+    <div id="threeError" hidden></div>
+    <div class="canvasNav"><button id="mode">位置图</button><button id="worldPose" type="button" aria-pressed="true" title="切换实际放置朝向与建筑局部朝向">世界朝向</button><button id="turn" title="正面视图"><i data-icon="front"></i>正面</button><button id="reset" title="恢复视角"><i data-icon="reset"></i>复位</button></div>
+    <div class="canvasTip">拖动旋转 · 滚轮缩放</div>
+   </div>
+   <div class="viewFoot"><span id="modelNote"></span><a href="../同机位对照/绯蔷宫实景对照.html">看场景实拍 ↗</a></div>
+  </div>
+  <section class="track">
+   <div class="path" id="chain"></div>
+   <div class="controls"><button id="back" title="上一件" aria-label="上一件"><i data-icon="left"></i></button><button id="play" title="播放实际顺序" aria-label="播放实际顺序"><i data-icon="play"></i></button><button id="next" title="下一件" aria-label="下一件"><i data-icon="right"></i></button><input type="range" min="0" value="0" id="cursor" aria-label="在当前列表中移动"><span id="nOf"></span></div>
+   <div class="help" id="timing"></div>
+  </section>
+  <section class="read"><div class="heading"><h2>皮肤与变体</h2><span id="switch"></span></div><div class="scroll"><table id="skin"></table></div>
+   <details id="blueprint" hidden><summary id="variantTitle"></summary><div class="scroll"><table id="variants"></table></div>
+    <p class="help">取自本机 Dreamhouse 9404233 的目标变体表。VRT 的正数值减 1 得到蓝图下标。这里列的是目标款和相邻款，实际造型看上方实体读数。同一款的网格可以实例化多次。</p></details>
+  </section>
+  <details id="across" hidden><summary>比较同一件在各次施工中的结果</summary><div class="scroll"><table id="otherRuns"></table></div></details>
+  <section class="read"><div class="heading"><h2>位置与旋转</h2><span id="error"></span></div><div class="scroll"><table id="xyz"></table></div>
+   <p class="help" id="xyzHelp">位置单位为厘米，旋转单位为度。角误差按整体姿态计算。各锤模板坐标相对自己的锤点，工程坐标以第一锤为原点。</p></section>
+  <section class="read"><div class="heading"><h2>实体与组件</h2><span id="source"></span></div><div id="identity"></div><div id="components"></div></section>
+  <details id="json"><summary>全部字段与原始路径</summary><pre id="data"></pre></details>
+  <footer>文件、上传、建造下标和原稿编号从 0 开始。锤、按键与采样从 1 开始。未采集的值留空。<br><a href="组件与材质.csv">组件与材质</a><a href="每锤记录.csv">每锤记录</a><a href="按键与开关.csv">按键与开关</a><a href="placements.sqlite">SQLite 数据库</a></footer>
+ </div>
+</article>
+</main>
+<script src="data/index.js"></script><script src="placements.js"></script>
+</body></html>

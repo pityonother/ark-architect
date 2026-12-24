@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>绯蔷宫 · 原版模板锤施工手册</title>
+<style>
+:root{--dark:#103d36;--bg:#f6f4ed;--body:#263d36;--rule:#bac8be;--pink:#913c32;--cream:#f9f5e7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--body);font:15px/1.75 "Microsoft YaHei UI","PingFang SC",sans-serif}
+a{color:var(--dark);text-decoration:underline;text-decoration-color:#83a59a;text-underline-offset:5px}
+a:hover{color:var(--pink)}button{cursor:pointer;font:inherit;border:0;background:none;color:inherit;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #c28340;outline-offset:3px}
+header,.line,.actions,nav,.choices,.scene,.score{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+main{max-width:1510px;margin:auto;padding:0 clamp(17px,4.2vw,68px) 42px}header,.line,.scene{justify-content:space-between}
+header{padding:18px 0;border-bottom:1px solid var(--rule);font-size:14px}.logo{display:flex;align-items:center;color:var(--dark);gap:10px;font:700 14px/1.25 "Segoe UI",sans-serif;letter-spacing:.15em}.logo svg{width:34px;height:34px;fill:none;stroke:currentColor}nav{gap:10px 24px}
+h1,h2,h3,p,figure{margin:0}h1,h2,h3{font-family:"Source Han Serif SC","Songti SC",STSong,SimSun,serif;line-height:1.25;color:var(--dark)}h1{font-size:clamp(40px,4vw,62px);font-weight:700;letter-spacing:.04em}h2{font-size:26px}.line{margin:29px 0 20px;align-items:end}.lead{margin-top:7px;color:#526c61;letter-spacing:.03em}.choices{gap:0;align-items:stretch}.choices button{font-size:15px;font-weight:bold;padding:9px 15px;border-bottom:3px solid var(--rule);color:#51695f;white-space:nowrap}
+.choices button:hover{background:#ede9df}.choices button[aria-pressed=true]{color:var(--pink);border-color:var(--pink)}
+.hero{display:grid;grid-template-columns:1.6fr minmax(340px,1fr);background:var(--dark);color:var(--cream);overflow:hidden}
+figure{position:relative;align-self:stretch;min-height:389px;background:#121e1b}figure>img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:center}
+.scene{position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(transparent,#0c1b19d6);padding:65px 20px 14px;gap:8px;align-items:end}.scene a{color:#fff9e8;border-bottom:1px solid #fff9e89e;text-decoration:none;font-size:14px}.switch{display:flex;gap:3px;padding:3px;background:#112b26df;border-radius:4px}.switch button{padding:4px 12px;border-radius:2px;font-size:13px}.switch button[aria-pressed=true]{background:#f9f5e7;color:var(--dark)}.switch button:hover{color:#eeaf91}
+.detail{padding:clamp(20px,2.25vw,38px);display:flex;flex-direction:column;justify-content:center;min-width:0}
+.detail h2{font-size:clamp(25px,2vw,34px);color:#fffae9;letter-spacing:.04em}.detail .kind{color:#f0c091;font-size:12px;letter-spacing:.12em;margin-bottom:9px;font-weight:bold}.detail p{min-height:5.3em;line-height:1.78;color:#edf1e7}
+.score{margin:21px 0 16px;gap:0;display:grid;grid-template-columns:1.14fr 1fr}.score div{font-size:13px;color:#c0d4c8}.score b{font:600 32px/1.2 "Segoe UI",sans-serif;color:white;font-variant-numeric:tabular-nums}.score span{font:16px/1.2 "Segoe UI",sans-serif;color:#bbcdc3}
+.actions{margin-top:19px;gap:8px 18px}.actions a{color:#fff6dc;font-size:14px}.actions .button{display:inline-block;text-decoration:none;padding:8px 13px;background:#eee3ca;color:#10332b;border-radius:4px;font-weight:bold}.actions .button:hover{background:#fff9e9}.detail .time{font-size:12px;color:#b9d0c5;margin-top:11px}
+.hint{font-size:13px;color:#475d55;margin-top:12px}
+.lookup{margin:32px 0 26px;display:grid;grid-template-columns:repeat(3,1fr);gap:26px}.lookup a{display:block;border-top:2px solid #7e9a8c;padding:15px 0 0;text-decoration:none}.lookup a:hover{border-color:var(--pink)}.lookup b{display:flex;justify-content:space-between;font:700 21px/1.3 "Songti SC",STSong,SimSun,serif}.lookup b:after{content:"↗";font:19px/1.4 sans-serif}.lookup p{font-size:14px;color:#4f6258;margin-top:7px}
+.heading{margin:34px 0 12px}table{width:100%;border-collapse:collapse;font-size:14px;text-align:left;line-height:1.65}
+th,td{padding:11px;border-bottom:1px solid #c6d0c5}th{background:#e5ebe2;color:#425c51;font-weight:600}td{font-variant-numeric:tabular-nums}td:first-child{font-weight:bold}td+td:not(:nth-child(2)):not(:last-child){white-space:nowrap}.files a{display:inline-block;white-space:nowrap;margin-right:13px}.files a:last-child{margin-right:0}tr.highlight{background:#ebeadf;color:#16392e}
+.strip{display:inline-block;width:72px;height:5px;background:#c4cec1;vertical-align:middle;margin-left:10px}.strip i{display:block;height:5px;background:#337368}
+.foot{color:#53685f;font-size:13px;border-top:1px solid var(--rule);margin-top:28px;padding-top:15px}.foot p+p{margin-top:9px}
+[hidden]{display:none!important}
+@media(max-width:1130px){.hero{grid-template-columns:1.34fr 1fr}figure{min-height:350px}.strip{display:none}.detail{padding:22px}.detail p{min-height:0}.score{margin:16px 0}.actions{gap:8px 12px}.switch button{padding-inline:9px}}
+@media(max-width:910px){.hero{grid-template-columns:1fr}figure{aspect-ratio:1.8367;min-height:0}.detail{display:grid;grid-template-columns:1fr 1fr;gap:8px 15px;align-items:start}.kind,.detail h2,.score{grid-column:1}.detail .kind{margin:0}.score{margin:5px 0}.detail p,.actions{grid-column:2}.detail p{grid-row:1/4}.actions{grid-row:4;margin:0}.detail .time{grid-row:4;grid-column:1;align-self:center;margin:0}.lookup b{font-size:18px}.line{align-items:start;flex-direction:column}.line{margin:17px 0 12px}header{padding:13px 0}.choices button{padding:8px 12px}.lookup{gap:16px}td,th{padding:8px}}
+@media(max-width:715px){.detail{display:block}.detail h2{margin-top:3px}.score{margin:13px 0}.detail .time,.actions{margin-top:10px}.lookup{grid-template-columns:1fr;gap:12px;margin:22px 0}.lookup a{padding-top:10px;border-width:1px}.lookup p{margin-top:2px}.lookup b{font-size:19px}.choices{width:100%}.choices button{flex:1;padding:7px 2px;font-size:14px}nav{gap:7px 15px;font-size:13px}.lead{font-size:13px}.scene{padding:23px 9px 8px}.switch button{font-size:12px;padding:3px 6px}.scene a{font-size:12px}header{gap:5px}h1{font-size:38px}.detail{padding:16px 18px}.score b{font-size:26px}.hint{font-size:12px}
+table,tbody,td,tr{display:block}thead{display:none}tr{padding:12px 8px;border-top:1px solid var(--rule)}td{padding:2px 0;border:none}td:before{content:attr(data-name);color:#54675d;display:inline-block;width:90px;font-size:13px}td:first-child:before,td:nth-child(2):before,td:last-child:before{display:none}td:first-child{font-size:17px}td:nth-child(2){margin-bottom:5px}.files{margin-top:5px}td.files a{margin-right:20px}.strip{display:inline-block}}
+</style></head>
+<body><main>
+<header><div class="logo"><!--SIGIL-->ARK ARCHITECT</div><nav>
+<a href="逐件核查/构件实录.html">构件实录</a><a href="代码核对/原版模板锤皮肤逻辑.html">皮肤逻辑</a><a href="同机位对照/绯蔷宫实景对照.html">实景对照</a><a href="#plans">全部施工包</a></nav></header>
+<div class="line"><div><h1>绯蔷宫</h1><p class="lead">原版模板锤施工手册　·　2,148 件建筑　·　4 个皮肤系列</p></div>
+<div class="choices" id="state" role="group" aria-label="实测方案"><button data-choice="five">五锤完工</button><button data-choice="masonry">主楼两锤</button><button data-choice="wheel" hidden>轮盘补选</button><button data-choice="before">原两锤</button><button data-choice="cpp" hidden>辅助实验</button></div></div>
+<section class="hero">
+<figure><img id="shot" alt=""><div class="scene"><div class="switch" id="pose" role="group" aria-label="拍照位置"><button data-pose="02">花廊</button><button data-pose="08">正面</button><button data-pose="04">中殿</button><button data-pose="01">全景</button></div>
+<a href="同机位对照/绯蔷宫实景对照.html">九机位对照 ↗</a></div></figure>
+<div class="detail" aria-live="polite">
+<div class="kind" id="kind"></div><h2 id="title"></h2>
+<div class="score"><div><b id="skins"></b><span> / 1,947</span><br>外观完整吻合</div><div><b id="boxes"></b><span> / 293</span><br>装饰箱吻合</div></div>
+<p id="info"></p>
+<div class="actions"><a class="button" id="zip" download>下载施工包 ↓</a><a id="map">看对位图</a><a id="guide">施工说明</a><a id="record" hidden>查窗墙 #366 ↗</a></div>
+<div class="time" id="time"></div></div>
+</section>
+<p class="hint">同机位实拍，宽屏与手机可能裁去图像边缘。统计同时检查系列、变体参数、实际网格与姿态。201 件无皮肤的温室和金属屋顶保留原貌，未计入外观分母。</p>
+<section class="lookup">
+<a href="代码核对/原版模板锤皮肤逻辑.html"><b>为什么窗会变成墙</b><p>沿着原版蓝图和 C++ 调试行号，看施工与完工怎样分别写入皮肤和变体。</p></a>
+<a href="逐件核查/构件实录.html"><b>看实际模型和建造顺序</b><p>逐件查询放置顺序、位置、旋转、皮肤和变体，对照工坊缓存中的三维模型。</p></a>
+<a href="代码核对/完工菜单推演.html" id="mini"><b>换一个完工选择顺序</b><p>在不同菜单条件下比较候选顺序。推演单独标记，不计入实测。</p></a>
+</section>
+<section id="plans"><h2 class="heading">按想保留的外观选一套</h2>
+<p>以下均已在 DevKit 独立世界建齐 2,148 件，成绩截至原版模板完工。每个方案都从空地独立开始，切勿混用分段。</p>
+<div style="margin-top:14px"><table><thead><tr><th>施工方案</th><th>各锤件数</th><th>外观吻合</th><th>装饰箱吻合</th><th>待补选</th><th>本地文件</th></tr></thead><tbody id="list"></tbody></table></div></section>
+<section id="turns" hidden><h2 class="heading">允许八根半柱调转方向时</h2>
+<p>#1516–1519、#1631–1634 的偏航角从 180° 改为 0°，接在下方整柱上，位置、用料、染色和皮肤不变。金属装饰有方向之分。四锤可按新朝向完整还原，仍要分四次点选模板皮肤。两锤需分批供料，完工后 425 件没有指定变体。</p>
+<div style="margin-top:14px"><table><thead><tr><th>独立转向稿</th><th>各锤件数</th><th>按转向稿吻合</th><th>按原稿吻合</th><th>装饰箱吻合</th><th>本地文件</th></tr></thead><tbody id="turned"></tbody></table></div></section>
+<div class="foot"><p>需正常拥有并能使用 Deluxe Dreamhouse（1375642，文件 9404233）。解压后先看「先读我.txt」。分批版本要手动控制供料和开关，材料档优先确认 Template Tier Only。原版模板无法自动执行这些动作。</p>
+<p>本机 ARK DevKit 5.8.3　·　TestMapArea　·　默认碰撞。尚未覆盖正式客户端、多人联机、地形差异及重登。原两锤及九锤保留在工坊原工程中。<a href="代码核对/完工菜单推演.html">查看有条件的菜单推演</a></p></div>
+</main>
+<script>
+const data=/*STUDY*/null,$=id=>document.getElementById(id),fmt=n=>n.toLocaleString('zh-CN');
+const descriptions={
+cpp:['原两锤 · 本机辅助实验','按实际实体补齐变体','两份文件与原稿相同。模板锤每批放好建筑后，独立编辑器脚本按 C++ 结果应用变体，读回核对 2,148 件。','仅在 DevKit 验证 · 模板无法携带脚本'],
+five:['完整造型 · 只用原版完工菜单','五锤还原全部变体','每锤关闭施工套皮肤，保留自动建造和染色。完工后只选模板皮肤。四处衔接均吸附到位，原点偏差为零。','无需逐件补选 · 默认碰撞'],
+masonry:['两次落锤 · 五批备料','先还原主楼和拱窗','保留了 449 面窗墙和 1,065 件主楼石构。花园、家具灯饰和 8 件檐部半柱仍缺变体。请按表分批供料。','两锤后仍有 433 件需要补选'],
+wheel:['额外轮盘操作 · 单独计分','补齐后的现场','两锤完工后，另用独立编辑器中的原有轮盘补选 433 件。模板文件只负责前两锤，下载后不会自行完成这部分。','编辑器另测 · 不能算两锤自动还原'],
+before:['原稿两锤 · 施工时套皮肤','四个系列，都是默认款','2,148 件全部建成。1,947 件皮肤系列正确，指定的变体参数都没有写入。看花廊的装饰箱和主楼窗墙最容易分辨。','原稿留在工坊 · 此处只作对照']};
+let current='five',view='02';
+const byKey=Object.fromEntries(data.plans.map(x=>[x.key,x]));
+function anchor(c,text,href,download=false){const el=document.createElement('a');el.href=href;el.textContent=text;if(download)el.download='';c.append(el)}
+for(const q of data.plans){
+ const tr=document.createElement('tr');tr.id='r-'+q.key;
+ const cols=[q.title,q.steps.map(fmt).join(' + '),fmt(q.skins),fmt(q.boxes),q.left?fmt(q.left)+' 件 · '+q.groups+' 组':'无',''];
+ cols.forEach((value,j)=>{const td=document.createElement('td');td.textContent=value;td.dataset.name=document.querySelectorAll('th')[j].textContent;
+ if(j===2){const line=document.createElement('span');line.className='strip';const fill=document.createElement('i');fill.style.width=(100*q.skins/1947)+'%';line.append(fill);td.append(line)}
+ if(j===5){td.className='files';anchor(td,'下载',q.zip,true);anchor(td,'对位图',q.map);anchor(td,'说明',q.guide)}
+ tr.append(td)});$('list').append(tr);
+}
+for(const q of data.turned){
+ $('turns').hidden=false;
+ const tr=document.createElement('tr'),heads=$('turns').querySelectorAll('th');
+ [q.title,q.steps.map(fmt).join(' + '),fmt(q.skins),fmt(q.original),fmt(q.boxes),''].forEach((value,j)=>{
+  const td=document.createElement('td');td.textContent=value;td.dataset.name=heads[j].textContent;
+  if(!j)anchor(td,' · #1516','逐件核查/构件实录.html#run='+q.key+'&id=1516');
+  if(j===5){td.className='files';anchor(td,'下载',q.zip,true);anchor(td,'对位图',q.map);anchor(td,'说明',q.guide)}
+  tr.append(td)
+ });
+ $('turned').append(tr)
+}
+function show(){
+ const q=['before','cpp'].includes(current)?null:byKey[current==='wheel'?'masonry':current],item=descriptions[current];
+ const a=['wheel','cpp'].includes(current)?data[current]:q;
+ $('record').hidden=false;
+ $('record').href='逐件核查/构件实录.html#run='+({masonry:'hall',before:'source'}[current]||current)+'&id=366';
+ $('title').textContent=item[1];$('kind').textContent=item[0];$('info').textContent=item[2];$('time').textContent=item[3];
+ $('skins').textContent=fmt(a?a.skins:0);$('boxes').textContent=fmt(a?a.boxes:0);
+ $('shot').src='同机位对照/对照照片/'+current+'-'+view+'.png';$('shot').alt=item[1]+'，'+document.querySelector('[data-pose="'+view+'"]').textContent;
+ for(const k of ['zip','map','guide']){$(k).hidden=!q;if(q)$(k).href=q[k];else $(k).removeAttribute('href')}
+ $('zip').textContent=current==='wheel'?'下载两锤原文件 ↓':'下载施工包 ↓';
+ for(const b of $('state').children)b.setAttribute('aria-pressed',String(b.dataset.choice===current));
+ for(const b of $('pose').children)b.setAttribute('aria-pressed',String(b.dataset.pose===view));
+ for(const el of $('list').children)el.classList.toggle('highlight',!!q&&el.id==='r-'+q.key);
+}
+if(data.wheel)document.querySelector('[data-choice="wheel"]').hidden=false;
+if(data.cpp)document.querySelector('[data-choice="cpp"]').hidden=false;
+if(data.probe){$('mini').href=data.probe;$('mini').querySelector('b').textContent='用 17 件先试完工菜单';$('mini').querySelector('p').textContent='用两盏灯、六面窗检查独立系列选项。附原生小样及三组实景对照。'}
+$('pose').onclick=e=>{if(e.target.dataset.pose){view=e.target.dataset.pose;show()}};
+$('state').onclick=e=>{if(e.target.dataset.choice){current=e.target.dataset.choice;show()}};
+show();
+</script></body></html>

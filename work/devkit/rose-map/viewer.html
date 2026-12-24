@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>绯蔷宫 · 同机位对照</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f9f4e7;--sub:#b7c9bc;--line:#395951;--gold:#edc698;--accent:#edada0;--glass:#092c28e8}
+body{margin:0;background:#0a2422;color:var(--ink);font:14px/1.65 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+h1,h2,p,figure{margin:0}button,select{font:inherit;color:inherit;background:#123932;border:1px solid var(--line);border-radius:5px;cursor:pointer;min-height:37px}
+button{padding:6px 11px}button:hover,select:hover{border-color:var(--gold);background:#245249}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button[aria-pressed=true]{color:#103026;background:var(--gold);border-color:var(--gold);font-weight:650}
+select{padding:6px 9px;width:100%;font-weight:550;background:#113832}
+small{color:var(--sub);font-size:12px}
+h1,h2{font:600 27px/1.35 "Source Han Serif SC","STZhongsong",SimSun,serif;letter-spacing:1.4px}
+.wrap{margin:0 auto;max-width:1820px;padding:0 clamp(10px,3.5vw,50px)}
+header{border-bottom:1px solid #896c4e;background:#103832}
+header .wrap,.row,.pose,.tools,.line,.footer{display:flex;align-items:center}
+header .wrap{min-height:96px;gap:17px}
+.sigil{width:57px;flex-shrink:0;color:var(--gold)}
+.brand{font:11px/1.8 Georgia,serif;color:var(--gold);letter-spacing:2.3px}
+.right{margin-left:auto;text-align:right;font-size:13px}
+.right b{color:var(--gold);letter-spacing:1px;font-size:16px;font-weight:600}
+main{padding-top:18px!important}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 338px;gap:23px;align-items:stretch}
+aside{border-left:1px solid var(--line);padding-left:22px}
+h2{font-size:20px;margin:1px 0 13px}
+.pose{gap:7px;margin-bottom:14px;flex-wrap:wrap}
+.pose button{background:none;border-color:transparent;font-size:14px}
+.pose button:hover{border-color:var(--line);color:#fff}
+.pose button[aria-pressed=true]{color:var(--gold);border-color:#a58a67;background:#23433a}
+.pose button span{font:11px/1 ui-monospace,monospace;opacity:.7;margin-right:7px}
+.viewport{background:#0f302d;aspect-ratio:2228/1213;width:100%;position:relative;overflow:hidden;isolation:isolate;border:1px solid #4b655b;border-radius:5px;touch-action:pan-y;user-select:none;cursor:ew-resize;--split:50%}
+.viewport img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.divider{position:absolute;background:#fff9e9;top:0;bottom:0;width:2px;left:var(--split);transform:translateX(-50%);filter:drop-shadow(0 0 3px #003)}
+.divider::after{content:'‹  ›';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:#123a32;border:2px solid white;color:white;text-align:center;white-space:pre;font:25px/33px Georgia}
+#change{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;appearance:none;touch-action:pan-y;margin:0}
+#change::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+.viewport:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.badge{position:absolute;top:12px;background:var(--glass);padding:5px 11px;border:1px solid #b7c9bc99;border-radius:4px;pointer-events:none;max-width:45%;font-size:13px}
+#leftTag{left:12px}#rightTag{right:12px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:#102f2e;color:var(--gold)}
+#loading[hidden]{display:none}
+.tools{margin-top:12px;gap:9px;flex-wrap:wrap}
+.tools small{margin-left:auto}
+#fullscreen{margin-left:auto}
+.tools small+#fullscreen{margin-left:2px}
+main:fullscreen{background:#092422;overflow:auto}
+.row{gap:7px;flex-wrap:wrap}
+.line{justify-content:space-between;margin-bottom:7px;gap:5px}
+.line label{color:var(--gold);letter-spacing:1px;font-size:13px;font-weight:650}
+.panel{padding-bottom:13px;margin-bottom:13px;border-bottom:1px solid var(--line)}
+.panel p{color:var(--sub);font-size:13px;margin:9px 0 0;line-height:1.68}
+.tally{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:9px}
+.tally b{font-size:22px;line-height:1.2;font-weight:550;font-variant-numeric:tabular-nums}
+.tally span{margin-right:6px;font-size:12px;color:var(--sub)}
+.tally small{display:block;margin-bottom:3px}
+.meter{background:#28443d;border-radius:2px;overflow:hidden;height:4px;margin-top:7px}
+.meter i{display:block;height:100%;background:#eabd8a}
+.preview{color:var(--gold);font-size:13px;margin-top:10px}
+aside h3{font-size:14px;margin:10px 0 5px;color:var(--gold)}
+#tip{font-size:13px;color:var(--sub)}
+.footer{gap:23px;align-items:flex-start;border-top:1px solid var(--line);margin-top:21px;padding:16px 0 28px;color:#a9bfb7;font-size:13px}
+.footer strong{color:#e5bc97;white-space:nowrap;font-weight:500}
+@media(max-width:1150px){
+.layout{grid-template-columns:minmax(0,1fr) 290px;gap:16px}aside{padding-left:15px}.pose{gap:3px}.pose button{padding:4px 7px}
+}
+@media(max-width:940px){
+.layout{display:block}aside{margin-top:18px;padding:14px 0 0;border-left:none;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+aside h2{display:none}.info{grid-column:1/-1}.panel{margin:0}.tools small{display:none}.tools small+#fullscreen{margin-left:auto}
+}
+@media(max-width:620px){
+header .wrap{gap:8px;min-height:72px}.right{display:none}.sigil{width:39px}h1{font-size:21px}.brand{font-size:9px}
+.pose button{font-size:13px;min-height:32px;padding:3px 6px}.pose button span{display:none}
+.tally{grid-template-columns:1fr;gap:7px}.tally small{display:inline-block;margin-right:5px}.tally b{font-size:17px}
+aside{gap:7px}.panel p{font-size:12px}.line small{display:none}
+select{padding:6px 2px;font-size:12px}.tools{gap:5px}.tools button{font-size:12px;padding:5px 7px}
+.badge{font-size:11px;padding:3px 6px}#rightTag{right:6px}#leftTag{left:6px}
+.divider::after{width:29px;height:29px;font-size:20px;line-height:25px}
+.footer{display:block}.footer strong{display:block}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<!--SIGIL-->
+<div><div class="brand">ARK ARCHITECT　 /　 ROSE PALACE</div><h1>绯蔷宫 · 同机位对照</h1></div>
+<div class="right"><b>2,148 件　·　9 个机位</b><br><small>工坊预览与 ARK DevKit 5.8.3 实景</small></div>
+</div></header>
+<main class="wrap" id="main">
+<div class="layout">
+<section aria-label="实景卷帘">
+<nav id="poses" class="pose" aria-label="机位"></nav>
+<figure class="viewport" id="view">
+<img id="after" draggable="false" alt=""><img id="before" draggable="false" alt="">
+<span class="divider"></span><div id="leftTag" class="badge"></div><div id="rightTag" class="badge"></div>
+<input id="change" type="range" min="0" max="100" step=".5" value="50" aria-label="左图占比">
+<div id="loading" role="status">正在加载原图…</div>
+</figure>
+<div class="tools"><button id="left">只看左图</button><button id="half">居中</button><button id="right">只看右图</button><button id="swap">左右互换</button><small>拖动分隔线或按左右键比较</small><button id="fullscreen">全屏</button></div>
+</section>
+<aside><h2>选择对照方案</h2>
+<div class="panel"><div class="line"><label for="optA">左图</label><small id="stageA"></small></div><select id="optA"></select><div id="scoreA"></div><p id="textA"></p></div>
+<div class="panel"><div class="line"><label for="optB">右图</label><small id="stageB"></small></div><select id="optB"></select><div id="scoreB"></div><p id="textB"></p></div>
+<div class="info"><h3 id="tipTitle"></h3><p id="tip"></p></div>
+</aside></div>
+<div class="footer"><strong>怎样读这组对照</strong><div>每项实测都以同一份工坊原稿为准。还原计数同时核对皮肤系列、变体参数、可见模型和摆放姿态。另有 101 件温室与 100 件金属屋顶保留原貌。光照、材质、反射与相机投影仍可能不同。轮盘补选发生在模板完成后，不包含在模板文件中。这里记录的是本机独立单机 TestMapArea，正式游戏和服务器待验证。</div></div>
+</main>
+<script>
+'use strict';
+const D=/*STUDY*/null, $=id=>document.getElementById(id);
+const choices=D.choices, scenes=D.scenes;
+const fmt=n=>n.toLocaleString('zh-CN');
+let pose=D.start||0, serial=0;
+function split(p){
+ $('change').value=p; $('view').style.setProperty('--split',p+'%');
+ $('leftTag').hidden=p<16; $('rightTag').hidden=p>84;
+ $('change').setAttribute('aria-valuetext','左图 '+p+'%');
+}
+function label(side,i){
+ const a=choices[i], box=$('score'+side);
+ $('text'+side).textContent=a.description;
+ $(side==='A'?'leftTag':'rightTag').textContent=a.short;
+ $('stage'+side).textContent=a.note;
+ box.replaceChildren();
+ if(a.exact==null){
+   const p=document.createElement('div');p.className='preview';p.textContent='原稿参照　·　1,947 件指定皮肤';box.append(p);
+   return;
+ }
+ const cells=document.createElement('div');cells.className='tally';
+ for(const [name,val,total]of [['外观还原',a.exact,1947],['其中装饰箱',a.boxes,293]]){
+   const cell=document.createElement('div'),cap=document.createElement('small'),num=document.createElement('b'),count=document.createElement('span');
+   cap.textContent=name;num.textContent=fmt(val);count.textContent=' / '+fmt(total);
+   cell.append(cap,num,count);cells.append(cell);
+ }
+ const bar=document.createElement('div'),fill=document.createElement('i');
+ bar.className='meter';fill.style.width=(100*a.exact/1947)+'%';bar.append(fill);
+ box.append(cells,bar);
+}
+async function update(){
+ const mine=++serial, a=$('optA').selectedIndex,b=$('optB').selectedIndex;
+ const s=scenes[pose];
+ label('A',a);label('B',b);
+ $('tipTitle').textContent=s.name+' · 看哪里';$('tip').textContent=s.tip;
+ [...$('poses').children].forEach((x,k)=>x.setAttribute('aria-pressed',String(k===pose)));
+ $('loading').hidden=false;$('loading').textContent='正在加载原图…';
+ try{
+   const pair=await Promise.all([a,b].map(async i=>{
+      const tag=choices[i], img=new Image();
+      img.src=tag.files[pose];img.alt=tag.name+' · '+s.name;
+      await img.decode();
+      if(img.naturalWidth!==2228||img.naturalHeight!==1213)throw new Error('原图尺寸不符');
+      return img;
+   }));
+   if(mine!==serial)return;
+   pair.forEach((img,i)=>{const target=$(i?'after':'before');target.src=img.src;target.alt=img.alt});
+   $('loading').hidden=true;
+ }catch(e){
+   if(mine===serial)$('loading').textContent='无法读取这一对原图，请保留对照照片目录。';
+ }
+}
+for(const [i,s]of scenes.entries()){
+ const b=document.createElement('button'),u=document.createElement('span');
+ u.textContent=String(i+1).padStart(2,'0');b.append(u,s.name);
+ b.onclick=()=>{pose=i;update()};$('poses').append(b);
+}
+for(const [side,k]of [['A',D.first],['B',D.second]]){
+ const el=$('opt'+side);
+ for(const t of choices)el.add(new Option(t.name,t.key));
+ el.value=k;el.onchange=update;
+}
+$('swap').onclick=()=>{
+ const a=$('optA'),b=$('optB');[a.selectedIndex,b.selectedIndex]=[b.selectedIndex,a.selectedIndex];update()
+};
+$('change').oninput=e=>split(+e.target.value);
+$('left').onclick=()=>split(100);$('right').onclick=()=>split(0);$('half').onclick=()=>split(50);
+$('fullscreen').onclick=async()=>{
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await $('main').requestFullscreen()}
+ catch{ $('fullscreen').textContent='可按 F11 全屏' }
+};
+document.onfullscreenchange=()=>{$('fullscreen').textContent=document.fullscreenElement?'退出全屏':'全屏'};
+split(50);update();
+</script>
+</body>
+</html>

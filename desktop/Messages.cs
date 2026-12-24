@@ -61,6 +61,7 @@ internal sealed partial class MainWindow
                 case "hammerPoll":
                 case "hammerCancel":
                 case "hammerFolder":
+                case "hammerReport":
                     result=await Task.Run(()=>Construction(action,arg));break;
                 case "folder":
                     var dir=arg.GetProperty("target").GetString() switch {

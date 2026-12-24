@@ -47,6 +47,10 @@ class Test:
     def __init__(self, ops, folder, diagnostic):
         self.ops, self.folder, self.diagnostic = ops, Path(folder), diagnostic
         self.req = json.loads((self.folder / 'job.json').read_text('utf-8-sig'))
+        self.pace = self.req.get('labSpeed', 'stock')
+        if self.pace not in ('stock', 'quick') or (diagnostic and self.pace != 'stock'):
+            raise ValueError('速度设置仅支持单机原版建造对照')
+        self.timing = None
         self.ed = U.get_editor_subsystem(U.UnrealEditorSubsystem)
         self.world = self.ed.get_game_world()
         self.pc = G.get_player_controller(self.world, 0)
@@ -88,6 +92,41 @@ class Test:
     def tools(self):
         return list(G.get_all_actors_of_class(self.world, T))
 
+    def configure_timing(self, tool):
+        """Play the owned TestMapArea faster. Both hammer delays are edit-defaults-only."""
+        if self.timing is not None:
+            self.restore_timing()
+        self.check_world()
+        if (tool != self.tool or tool == self.preview or tool.get_world() != self.world
+                or tool not in self.tools() or tool.is_auto_building or tool.is_auto_skinning):
+            raise RuntimeError('找不到本次独立世界的空闲模板锤')
+        def settings():
+            return dict(build=tool.auto_build_batch_delay, skins=tool.auto_skin_batch_delay,
+                        buildSize=tool.auto_build_batch_size, skinSize=tool.auto_skin_batch_size)
+        before = settings()
+        clock = G.get_global_time_dilation(self.world)
+        t = self.record['timing'] = dict(preset=self.pace, original=before, priorClock=clock)
+        if self.pace == 'quick':
+            if abs(clock - 1.) > .0001:
+                raise RuntimeError('加速需要原始时间倍率为 1 的独立场景')
+            self.timing = clock
+            G.set_global_time_dilation(self.world, 8.)
+        t.update(observed=settings(), rate=G.get_global_time_dilation(self.world))
+        if t['observed'] != before or self.pace == 'quick' and abs(t['rate']-8.) > .0001:
+            raise RuntimeError('单机试验倍率或内置间隔读回异常')
+
+    def restore_timing(self):
+        if self.timing is None:
+            return
+        prior = self.timing
+        if self.ops.is_valid(self.world) and self.ed.get_game_world() == self.world:
+            G.set_global_time_dilation(self.world, prior)
+            current = G.get_global_time_dilation(self.world)
+            self.record['timing']['restoredClock'] = current
+            if abs(current - prior) > .0001:
+                raise RuntimeError('独立场景时间倍率还原失败')
+        self.timing = None
+
     def structures(self):
         return [s for s in G.get_all_actors_of_class(self.world, U.PrimalStructure)
                 if not isinstance(s, T)]
@@ -106,6 +145,10 @@ class Test:
         self.press_down = True
 
     def finish(self, state, message):
+        try:
+            self.restore_timing()
+        except Exception as err:
+            state, message = 'error', message + '。倍率还原异常 ' + str(err)[:150]
         if hasattr(builtins, MARKER):
             U.unregister_slate_post_tick_callback(self.handle)
             delattr(builtins, MARKER)
@@ -130,7 +173,7 @@ class Test:
                 return self.finish('cancelled', '已按要求停止本次验证')
             if time.monotonic()-self.start > max(300, 120*len(self.plans) + self.payload['total']*2.8):
                 raise TimeoutError('本次验证耗时超过限制，进度已保留')
-            self.next = time.monotonic()+.09
+            self.next = time.monotonic()+(.031 if self.timing is not None else .09)
             self.step()
         except Exception as exc:
             self.payload['exception'] = traceback.format_exc()
@@ -145,6 +188,7 @@ class Test:
 
     def setup(self):
         self.stage += 1
+        self.progress.pop('lastPlaced',None)
         self.plan = self.plans[self.stage]
         self.before = {a.get_name() for a in self.structures()}
         self.progress.update(stage=self.stage+1, stageBuilt=0, stageTotal=len(self.plan['ids']))
@@ -273,11 +317,13 @@ class Test:
         if len(active)!=1 or p.wc_get_property_value('CurBuildMode')!=4:
             return
         self.tool = t = active[0]
+        self.record['placedTemplate'] = path(t)
         if not t.can_start_auto_building(self.pc):
             return
         self.base = t.get_actor_location().to_tuple()
         rot = t.get_actor_rotation().to_tuple()
         self.origin = self.origin or self.base
+        self.configure_timing(t)
         self.record.update(origin=self.base, rotation=rot, displacement=math.dist(self.base,self.origin),
                            interval=t.auto_build_batch_delay, batchSize=t.auto_build_batch_size,
                            maxDistance=t.max_auto_build_distance)
@@ -305,6 +351,12 @@ class Test:
         self.last = time.monotonic()
         if not self.diagnostic:
             if not self.preview.is_auto_building:
+                self.record.setdefault('pressTimeline', []).append(dict(
+                    at=self.last_count, time=round(time.time()-self.record['started'], 4),
+                    auto=bool(self.preview.setting_auto_build_all),
+                    skin=bool(self.preview.setting_auto_build_apply_variant),
+                    paint=bool(self.preview.setting_auto_build_use_paint),
+                    materialMode=int(self.preview.setting_build_type)))
                 self.press()
                 self.presses += 1
             self.proceed(self.observe, .25)
@@ -318,6 +370,7 @@ class Test:
             return self.proceed(self.inspect, 1.0)
         n = len(t.built_indices)
         if n != self.last_count:
+            self.record_order()
             self.last = time.monotonic()
             delta = n-self.last_count
             self.last_count = n
@@ -328,6 +381,46 @@ class Test:
             self.proceed(self.inspect, 1.25)
             return False
         return True
+
+    def record_order(self):
+        """BuiltIndices is insertion order. A sorted set is only useful for finding missing entries."""
+        if not self.ops.is_valid(self.tool):
+            return
+        uploaded = list(self.tool.built_indices)
+        order = [self.plan['ids'][self.mapping[k]] for k in uploaded]
+        previous = self.record.get('builtOrder', [])
+        if len(set(order)) != len(order) or order[:len(previous)] != previous:
+            raise ValueError('实测建造顺序前缀发生变化，不用排序结果替代')
+        if len(order) > len(previous):
+            first = len(previous)
+            event = dict(at=round(time.time()-self.record['started'], 4), count=len(order),
+                         ids=order[first:])
+            self.record.setdefault('orderEvents', []).append(event)
+            # BuiltStructures is the hammer's map from upload index to actor.
+            # Read while the template is still alive. Do not infer identity from
+            # actor suffixes, proximity, material, or the requested VRT.
+            actors = self.tool.built_structures
+            points = []
+            for seq in range(first, len(order)):
+                key = uploaded[seq]
+                s = actors[key] if key in actors else None
+                sample = self.actor_record(s) if s and self.ops.is_valid(s) else None
+                points.append(dict(id=order[seq], built=seq, upload=key, file=self.mapping[key],
+                                   actor=sample))
+            history = self.record.get('pressTimeline', [])
+            line = dict(stage=self.stage+1, observed=event['at'], count=event['count'],
+                        press=self.presses, settings=history[-1] if history else None,
+                        origin=self.base, entries=points)
+            with (self.folder/'placement-events.jsonl').open('a', encoding='utf8') as log:
+                log.write(json.dumps(line, ensure_ascii=False, default=str) + '\n')
+            # Bounded UI excerpt. The append-only log retains the entire batch.
+            last = points[-1]
+            spec = self.rows[last['file']]
+            self.progress['lastPlaced'] = dict(**last, stage=self.stage+1, observed=event['at'],
+                wanted=dict(cl=spec['structure'], skin=spec['skin'], family=spec['skinVariant'],
+                            strings=(spec.get('skinData') or {}).get('stringParams', []),
+                            params=spec.get('skinData') or {}))
+        self.record['builtOrder'] = order
 
     def scan(self):
         # Developer diagnosis only. Never count this as the automatic gameplay test.
@@ -439,23 +532,37 @@ class Test:
         return dict(index=self.plan['ids'][self.mapping[i]], gameIndex=i, code=code,
                     reason=reason, snap=hit.snapped, parent=path(hit.parent_structure), acceptsUnflipped=accepts)
 
+    @staticmethod
+    def actor_record(s, components=False):
+        data = s.skin_persistent_data
+        meshes = [c for c in s.get_components_by_class(U.StaticMeshComponent)
+                  if c.static_mesh and c.is_visible() and not c.hidden_in_game]
+        row = dict(name=s.get_name(), cl=path(s.get_class()), structureId=int(s.structure_id),
+                   created=float(s.original_creation_time), placedStamp=str(s.original_placed_time_stamp),
+                   location=s.get_actor_location().to_tuple(), rotation=s.get_actor_rotation().to_tuple(),
+                   flip=bool(s.is_flipped), skin=path(s.structure_skin_class) or 'None',
+                   colors=list(s.structure_colors), variant=str(s.current_variant_tag),
+                   skinStrings=list(data.string_params), skinFloats=list(data.float_params),
+                   skinNames=[str(x) for x in data.name_params],
+                   skinObjects=[path(x) for x in data.object_params],
+                   visibleMeshes=[path(c.static_mesh) for c in meshes],
+                   cosmeticId=int(s.my_custom_cosmetic_structure_skin_id),
+                   cosmeticVariant=int(s.my_custom_cosmetic_structure_skin_variant_id))
+        if components:
+            row['visible'] = []
+            for c in meshes:
+                t = c.get_world_transform()
+                local = t.make_relative(s.get_actor_transform())
+                row['visible'].append(dict(asset=path(c.static_mesh), materials=[path(m) for m in c.get_materials()],
+                                           world=[v.to_tuple() for v in t.to_tuple()],
+                                           local=[v.to_tuple() for v in local.to_tuple()]))
+        return row
+
     def built_actors(self):
-        actors = []
-        for s in self.structures():
-            if s.get_name() not in self.before:
-                actors.append(dict(name=s.get_name(),cl=path(s.get_class()),
-                                   location=s.get_actor_location().to_tuple(),
-                                   rotation=s.get_actor_rotation().to_tuple(),
-                                   flip=bool(s.is_flipped),skin=path(s.structure_skin_class) or 'None',
-                                   colors=list(s.structure_colors),variant=str(s.current_variant_tag),
-                                   skinStrings=list(s.skin_persistent_data.string_params),
-                                   visibleMeshes=[path(c.static_mesh) for c in s.get_components_by_class(U.StaticMeshComponent)
-                                                  if c.static_mesh and c.is_visible() and not c.hidden_in_game],
-                                   cosmeticId=int(s.my_custom_cosmetic_structure_skin_id),
-                                   cosmeticVariant=int(s.my_custom_cosmetic_structure_skin_variant_id)))
-        return actors
+        return [self.actor_record(s, True) for s in self.structures() if s.get_name() not in self.before]
 
     def inspect(self):
+        self.record_order()
         actors = self.built_actors()
         findings = compare(self.rows,self.base,actors,self.plan['ids'])
         write(self.folder,'actors-%02d.json'%(self.stage+1),actors)
@@ -502,6 +609,10 @@ class Test:
         self.advance()
 
     def advance(self):
+        self.restore_timing()
+        final_path = 'final-%02d.json' % (self.stage+1)
+        if not (self.folder/final_path).exists():
+            write(self.folder, final_path, self.built_actors())
         self.record['remainingAfterComplete'] = len(self.structures())
         if self.payload.get('roseSequence'):
             write(self.folder, 'check-%02d.json' % (self.stage+1), self.record)

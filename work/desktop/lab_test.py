@@ -52,6 +52,35 @@ def test_lab(page,folder):
     open_lab()
     sequence=parts('index.json')['rose'].get('sequence')
     if sequence:
+        assert p.locator('#labQuick').is_checked()
+        if (base/'rose-five.json').exists():
+            route=parts('rose-five.json')
+            assert p.locator('#labFiveMode').get_attribute('aria-pressed')=='true'
+            assert not p.locator('#labDreamhouse').count()
+            assert not p.locator('#labLedge').count()
+            assert not p.locator('#labPhotos').count()
+            text=p.locator('#labProof').inner_text()
+            assert all(v in text for v in ('293 / 293','1,947 / 1,947','4 / 4','2,148 / 2,148'))
+            assert p.locator('#labProof .labPhase').count()==5
+            assert p.locator('#labStock th').count()==7
+            for cells,item in zip(p.locator('#labStock tbody tr').all(),route['materials'],strict=True):
+                values=cells.locator('td').all_text_contents()[1:]
+                assert [int(v.replace('–','0').replace(',','')) for v in values]==item['per']+[item['total']]
+            raw=download()
+            assert hashlib.sha256(raw).hexdigest()==route['zipSha256']
+            assert raw==(base/'RoseFive.zip').read_bytes()
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                assert archive.testzip() is None and '五锤对位图.html' in archive.namelist()
+                assert len([v for v in archive.namelist() if v.endswith('.template')])==5
+            hit('#labAnchors summary')
+            assert p.locator('[data-anchor]').count()==5
+            hit('[data-anchor="2"]')
+            assert '已选 2' in p.locator('#count').inner_text()
+            open_lab()
+            hit('#labQuick')
+            hit('#labSeqMode')
+            assert not p.locator('#labQuick').is_checked()
+            hit('#labQuick')
         assert p.locator('#labSeqMode').get_attribute('aria-pressed')=='true'
         assert not p.locator('#labDreamhouse').count()
         assert not p.locator('#labLedge').count()

@@ -10,7 +10,8 @@ LIBS=STORE/'libraries'
 EXE='ARK Architect.exe'
 PROJECTS=OUT/'projects'
 WORKER=['DevKit/'+name+'.py' for name in ('report','scene','verdict','worker','dreamhouse','cosmetic_trial',
-                                         'rose_sequence','finish_sequence')]
+                                         'rose_sequence','finish_sequence','placement_log','inspection_mesh')]
+INSPECTOR=['DevKit/inspector/'+name for name in ('placements.html','placements.css','placements.js','licenses.txt','mesh-paths.gz')]
 EXAMPLES=['Projects/'+name for name in (
     'index.json','clock.arkwork','original.arkwork','rose.arkwork','clock.jpg','rose.jpg',
     'clock.json','original.json','clock.template','01-base.json','02-part.json','RoseWalk.zip',
@@ -22,9 +23,13 @@ if all((example_dir/n).is_file() for n in PHOTO_SET):
     EXAMPLES.extend('Projects/'+n for n in PHOTO_SET)
 if (example_dir/'index.json').exists() and 'sequence' in json.loads((example_dir/'index.json').read_text('utf-8-sig'))['rose']:
     EXAMPLES.extend('Projects/'+n for n in ('RoseFinish.zip','rose-models.json','rose-sequence.png'))
+    if (example_dir/'rose-five.json').is_file():
+        EXAMPLES.extend(('Projects/rose-five.json','Projects/RoseFive.zip'))
+        if (example_dir/'rose-choices.json').is_file():
+            EXAMPLES.append('Projects/rose-choices.json')
 FILES=[EXE,'App/index.html','App/bootstrap.js','App/editor.js','App/styles.css','App/viewer.js',
        'App/viewer.html','App/licenses.txt','从旧版迁移.html','刷新本机资源库.cmd','打开作品试阅.cmd','快速入门.md',
-       *WORKER,*EXAMPLES,'library.json']
+       *WORKER,*INSPECTOR,*EXAMPLES,'library.json']
 PAIR=('catalog.db','resources.pack')
 
 def call(*args,cwd=ROOT,env=None):

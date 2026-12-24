@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>绯蔷宫 · 逐件追踪</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#173a35;--paper:#fdfdf8;--line:#d4dcd1;--sub:#506b60;--rose:#96384c;--gold:#f2bd8f;--mono:Consolas,monospace}
+body{margin:0;background:#eff1e9;color:var(--ink);font:14px/1.5 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+header{background:#103d37;color:#fffef3;border-bottom:3px solid #bf8f63}
+.wrap{max-width:1560px;margin:auto;padding-inline:clamp(14px,4vw,68px)}
+header .wrap,nav,.buttons,.item,.sum,.shortcuts{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header .wrap{min-height:120px;padding-block:21px;gap:20px}
+.sigil{width:65px;flex:none;color:var(--gold)}
+.brand{margin-right:auto}h1,h2,p,h3{margin:0}h1,h2{font:600 29px/1.45 "STZhongsong","Songti SC","SimSun",serif}
+h2{font-size:24px}h3{font-size:15px}
+.brand b,.num{font:13px/1.8 var(--mono);letter-spacing:.13em;color:var(--gold)}
+.stamp{border-left:1px solid #759088;color:#d0ded7;padding-left:20px;line-height:1.9;font-size:13px}
+nav{justify-content:space-between;padding:19px 0;gap:11px}
+.buttons,.shortcuts{gap:7px}input,button,select{font:inherit;color:var(--ink);border:1px solid #b9cabe;border-radius:6px;background:var(--paper);padding:7px 11px}
+input{width:100px;font:600 16px/1.35 var(--mono)}
+select,button{cursor:pointer}button:hover{border-color:#4c856f;background:#deede5}button[aria-pressed=true],button.primary{color:white;background:#235c50;border-color:#235c50}
+:focus-visible{outline:3px solid #c67b3c;outline-offset:3px}button:disabled{opacity:.5;cursor:default}
+.panel{border:1px solid var(--line);border-radius:10px;background:var(--paper);box-shadow:0 2px 8px #19362005}
+.item{padding:18px 22px;justify-content:space-between;border-top:3px solid #9f4857;gap:14px}
+.item .meta{flex:1 1 265px}.item .cell{padding:3px 15px;border-left:1px solid var(--line);flex:1 1 180px}
+.meta h2{color:#153e36}.meta span{color:var(--rose);font:bold 24px/1.3 var(--mono);margin-right:12px}
+code{font:14px/1.45 var(--mono);white-space:normal;overflow-wrap:anywhere}
+small,.note{display:block;color:var(--sub);font-size:13px;line-height:1.7}small{margin:3px 0}.item b{display:block;font-size:17px}
+.sum{justify-content:space-between;padding:20px 0 11px;gap:8px}
+#findings{display:grid;gap:9px;list-style:none;padding:0;margin:0}
+.result,.heading{display:grid;grid-template-columns:1.05fr .99fr 1.26fr 1.42fr .92fr;gap:18px;padding:15px 19px;align-items:start;overflow-wrap:anywhere}
+.result{border-left:4px solid #70a28f}.result.alert{border-left-color:#bc6470}
+.result>div{min-width:0}.result b{font-size:15px}.result code{display:block;font-size:13px;line-height:1.5;color:var(--sub);margin-top:3px}
+.heading{padding-block:8px;color:var(--sub);font-weight:600}
+.heading span{font-weight:400;display:block;font-size:12px}
+.badge{display:inline-block;border-radius:5px;font-weight:600;padding:4px 9px;background:#ddf2e8;color:#145741}
+.alert .badge{background:#f8e4e7;color:var(--rose)}
+.held{color:var(--rose)}.ok{color:#146047}.faint{color:var(--sub)}[hidden]{display:none!important}
+.info{margin:18px auto;display:grid;grid-template-columns:1fr 1fr;gap:26px;padding:20px 22px}
+.info p{line-height:1.85;color:var(--sub);margin:5px 0}
+.foot{font-size:12px;color:var(--sub);padding:0 0 18px}
+.mob{display:none}.axis{font:600 16px/1.45 var(--mono);letter-spacing:.03em}
+#label{font-weight:600}#msg{font-size:13px;color:var(--rose);margin-bottom:10px}
+@media(max-width:1050px){.result,.heading{gap:10px;padding-inline:13px}.stamp{display:none}.sigil{width:55px}.meta{min-width:275px}.item .cell{flex:1 1 140px}.result b{font-size:14px}}
+@media(max-width:840px){.result{grid-template-columns:1fr 1fr;gap:12px}.result>div:last-child{grid-column:1/-1;display:flex;align-items:center;gap:10px}.mob{display:block;font-size:12px;color:var(--sub);margin-bottom:3px}.heading{display:none}.info{grid-template-columns:1fr;gap:12px;padding:14px}.item{padding:14px;gap:12px}.item .cell{padding-inline:7px}.item .meta{flex-basis:100%}.shortcuts span{display:none}header .wrap{min-height:90px;gap:12px;padding-block:13px}.sigil{width:45px}.brand b{font-size:10px}h1{font-size:23px}.sum{align-items:flex-start}nav{padding-block:14px}.buttons,.shortcuts{gap:5px}button,input{padding:6px 9px}input{width:75px}.item b{font-size:15px}}
+@media(max-width:395px){.wrap{padding-inline:11px}.buttons,.shortcuts{font-size:13px}.item .cell{flex-basis:127px}.result{padding:12px;gap:10px}.sigil{width:35px}}
+</style></head>
+<body><header><div class="wrap"><!--SIGIL--><div class="brand"><b>ARK ARCHITECT &nbsp; / &nbsp; ROSE PALACE</b><h1>绯蔷宫 · 逐件追踪</h1></div>
+<div class="stamp">ARK DevKit 5.8.3 &nbsp; / &nbsp; TestMapArea<br>原生自动建造与完工记录 · 未计轮盘补选</div></div></header>
+<main class="wrap"><nav><form class="buttons" id="jump"><label for="id">原稿编号</label><input id="id" placeholder="#366" inputmode="numeric" autocomplete="off">
+<button type="submit" class="primary">定位</button><button type="button" id="prev" aria-label="上一个构件">‹</button><button type="button" id="next" aria-label="下一个构件">›</button></form>
+<div class="shortcuts" id="quick"><span class="note">示例</span></div></nav>
+<div role="status" id="msg" hidden></div>
+<section class="panel item" aria-live="polite" id="details"></section>
+<div class="sum"><div><h3>各方案的同一件建筑</h3><small>下标从 0 开始，按每锤独立计数。未采集到的建造下标显示为横线。</small></div>
+<div class="buttons"><label for="filter">浏览范围</label><select id="filter"></select><span id="label"></span></div></div>
+<div class="heading"><div>方案<span>原生外观吻合件数</span></div><div>文件 → 上传 → 建造<span>同一条目的三个下标</span></div>
+<div>施工刚结束<span>实体系列、参数与模型</span></div><div>完工后<span>实体系列、参数与模型</span></div><div>最终核对<span>含模型和姿态</span></div></div>
+<ol id="findings"></ol>
+<section class="panel info"><div><h3>为什么系列正确，外观还会错？</h3>
+<p>施工开关传给 <code>TryBuildEntry</code> 的是是否套皮肤。开启后能选到模板里的系列，但这条路径没有把每件的 <code>SkinData</code> 交给实体。随后完工菜单会跳过已经套皮肤的建筑。</p></div>
+<div><h3>完工时怎么选到变体？</h3><p><code>TryAutoSkinning</code> 会复用已解析的模板皮肤候选。批量写回时再按每个 <code>TemplateIndex</code> 复制各自的参数。混用系列时，同样的 VRT 数字可能落在另一套模型表里。</p></div></section>
+<p class="foot">实测仅涵盖本机独立 DevKit 世界。文件完整性、自动施工、皮肤与可见模型分别核对。保存取样表示再次读取实体的皮肤字段，未验证正式服务器重启后的表现。</p>
+</main><script>
+'use strict';
+const D=/*RESULTS*/null;
+const el=id=>document.getElementById(id);
+function make(parent,tag,text,cls){
+ const e=document.createElement(tag);
+ if(text!==undefined)e.textContent=text;
+ if(cls)e.className=cls;parent.append(e);return e;
+}
+const ids=D.target.map((t,i)=>i);
+const opts=[['所有构件',()=>true],['方案间结果不同',i=>new Set(D.trials.map(t=>t.rows[i][10])).size>1],
+ ['建造顺序曾改变',i=>D.trials.some(t=>t.rows[i][3]!==null&&t.rows[i][2]!==t.rows[i][3])],
+ ['装饰箱',i=>D.target[i].cls.includes('DecorBox')],...Object.entries(D.packs).map(([k,str])=>[str,i=>D.target[i].family===Number(k)])];
+const options=opts.map(([str,test],idx)=>{
+ const arr=ids.filter(test);const option=make(el('filter'),'option',str+' · '+arr.length);option.value=idx;option.disabled=!arr.length;return arr;
+});
+const quick=[[366,'拱窗'],[1682,'吊灯'],[1553,'花园箱'],[0,'地基'],[1516,'檐柱'],[603,'温室墙']];
+let index=366, view=ids;
+const links=quick.map(([i,txt])=>{const b=make(el('quick'),'button',txt);b.onclick=()=>go(i);return b});
+const fmt=n=>n.toLocaleString('zh-CN'), pos=i=>i===null?'—':String(i);
+function skin(cell,series,strings,meshes){
+ make(cell,'b',series?series+' · '+(strings.join(' / ')||'参数为空'):'原建筑');
+ if(meshes&&meshes.length)make(cell,'code',meshes.join(' + '));
+}
+function show(i){
+ index=i;el('id').value='#'+i;el('msg').hidden=true;
+ const t=D.target[i], d=el('details'), section=el('findings');d.replaceChildren();section.replaceChildren();
+ links.forEach((b,k)=>b.setAttribute('aria-pressed',String(quick[k][0]===i)));
+ const meta=make(d,'div',undefined,'meta'), h=make(meta,'h2');make(h,'span','#'+i);h.append(t.type);
+ make(meta,'code',t.cls);make(meta,'small','相对位置　'+t.xyz.join(' / ')+' cm');
+ const target=make(d,'div',undefined,'cell');make(target,'small','原稿指定');
+ make(target,'b',D.packs[t.family]+(t.family?' · '+t.family:''));
+ make(target,'code',t.family?'VRT^'+t.vrt+' · '+t.title:'没有皮肤参数');
+ if(t.family&&Number(t.vrt)>0)make(target,'small','蓝图数组下标 '+(Number(t.vrt)-1)+'　·　VRT^0 留给默认款，文件保持原编号');
+ const style=make(d,'div',undefined,'cell');make(style,'small','工坊目标模型');
+ make(style,'code',t.mesh.length?t.mesh.join(' + '):'保留原建筑');
+ el('label').textContent=fmt(view.indexOf(i)+1)+' / '+fmt(view.length);
+ el('prev').disabled=el('next').disabled=view.length<2;
+ for(const trial of D.trials){
+  const [n,file,uploaded,built,on,bs,bv,bm,s,v,state,name,menu,models]=trial.rows[i];
+  const good=state===1||state===4;
+  const row=make(section,'li',undefined,'panel result'+(good?'':' alert'));
+  const cell=(heading)=>{const block=make(row,'div');make(block,'div',heading,'mob');return block};
+  const label=cell('方案'), order=cell('文件 → 上传 → 建造');
+  make(label,'b',trial.name);make(label,'small',fmt(trial.exact)+' / 1,947 件');
+  make(order,'div',[file,uploaded,built].map(pos).join(' → '),'axis');
+  make(order,'small','第 '+n+' 锤 · 施工套皮肤'+(on?'开':'关'));
+  const b=cell('施工刚结束');skin(b,bs,bv,bm);make(b,'small',name);
+  const m=cell('完工后');skin(m,s,v,models);
+  const message=menu?(bs?'已有皮肤，完工跳过':s?'选用模板皮肤':'原建筑未改动'):'直接完工';
+  make(m,'small',message);
+  const a=cell('最终核对');make(a,'span',D.states[state],'badge');
+  make(a,'small',trial.resaved?'保存取样与现场一致':'现场实体核对');
+ }
+}
+function go(i){
+ if(!Number.isSafeInteger(i)||i<0||i>=ids.length){
+  el('msg').textContent='请输入 0 至 '+(ids.length-1)+' 的原稿编号。';el('msg').hidden=false;return;
+ }
+ if(!view.includes(i)){el('filter').value='0';view=ids}
+ show(i);
+}
+function step(by){show(view[(view.indexOf(index)+by+view.length)%view.length])}
+el('jump').onsubmit=e=>{e.preventDefault();const t=el('id').value.trim();go(/^#?\d+$/.test(t)?Number(t.replace('#','')):-1)};
+el('filter').onchange=e=>{view=options[Number(e.target.value)];show(view.includes(index)?index:view[0])};
+el('prev').onclick=()=>step(-1);el('next').onclick=()=>step(1);
+document.addEventListener('keydown',e=>{
+ if(!['INPUT','SELECT'].includes(e.target.tagName)&&['ArrowLeft','ArrowRight'].includes(e.key))step(e.key==='ArrowLeft'?-1:1);
+});
+const start=location.hash.slice(1);
+go(/^\d+$/.test(start)&&Number(start)<ids.length?Number(start):366);
+</script></body></html>

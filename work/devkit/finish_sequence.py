@@ -9,10 +9,11 @@ class FinishSequence(Test):
     apply_while_building = False
 
     def position_player(self):
-        title, anchor, delta, pose = STEPS[self.stage]
+        title, anchor, delta, pose = steps_for(self.req)[self.stage]
         if self.plan['ids'][0] != anchor:
             raise ValueError('本段的首件不符')
         self.payload['roseSequence'] = True
+        self.payload['roseCompact'] = bool(self.req.get('roseCompact'))
         self.record['plannedDelta'] = delta
         self.record['anchor'] = anchor
         if pose is None:
@@ -104,12 +105,33 @@ class FinishSequence(Test):
             self.settled = None
             self.record['beforeComparison'] = self.record['comparison']
 
+    def sample_menu(self, live_tools):
+        # SkinnedIndices records *visits*, not successes. Keep an independent
+        # prefix for checking that a placeholder persists across multiple ticks.
+        if not self.record.get('accepted') or time.monotonic() < getattr(self, 'peek_at', 0):
+            return
+        self.peek_at = time.monotonic() + (.015 if self.pace == 'quick' else .24)
+        # A completed tool can be GC'd between callbacks. Even IsValid() can
+        # fail during Python-to-UObject conversion on a collected wrapper.
+        tool = next((t for t in live_tools if path(t)==self.record.get('placedTemplate')), None)
+        if tool is None or not tool.is_auto_skinning:
+            return
+        snapshots = self.record.setdefault('skinChecks', [])
+        n = len(tool.skinned_indices)
+        if snapshots and n == snapshots[-1]['visited']:
+            return
+        after = snapshots[-1]['visited'] if snapshots else 0
+        visits = [self.plan['ids'][self.mapping[k]] for k in list(tool.skinned_indices)[after:]]
+        snapshots.append(dict(visited=n, ids=visits, at=round(time.time()-self.record['started'], 4),
+                              series=[s.custom_variant_id for s in tool.skins_to_apply]))
+
     def next_stage(self):
         if time.monotonic() > self.deadline:
             raise TimeoutError('等待游戏完成外观超时，已保留本段的记录')
         # Some builds release the placed-template reference as soon as the
         # skin pass starts. Consult live tools, never a stale UObject wrapper.
         tools = [t for t in self.tools() if self.ops.is_valid(t)]
+        self.sample_menu(tools)
         if any(t.is_auto_building or t.is_auto_skinning for t in tools):
             self.settled = None
             if self.record.get('accepted') and time.monotonic() >= getattr(self,'next_count',0):
@@ -123,7 +145,8 @@ class FinishSequence(Test):
         if T.has_placed_template(self.pc):
             if 'openedAutomatically' in self.record:
                 return self.choose()
-            if (not self.ops.is_valid(self.tool) or len(self.tool.built_indices) != self.expected
+            placed = next((t for t in tools if path(t)==self.record.get('placedTemplate')), None)
+            if (placed is None or len(placed.built_indices) != self.expected
                     or self.preview.setting_auto_build_apply_variant):
                 raise RuntimeError('自动建造未完成或选择了建造时应用外观')
             opened = bool(self.window('Complete'))

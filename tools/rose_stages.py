@@ -287,7 +287,12 @@ def site_guide(target, original, steps, membership, materials):
     data = dict(steps=steps,rows=[point(i) for i in range(len(original))])
     guide = (ROOT/'work/desktop/rose-positions.html').read_text('utf8')
     payload = json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
-    (target/'九锤对位图.html').write_text(guide.replace('__STAGE_MODEL__',payload),'utf8')
+    count = len(steps)
+    if count < 1 or len(membership) != len(original) or any(len(m['per']) != count for m in materials):
+        raise ValueError('对位图与分段清单不一致')
+    numeral = {2: '两', 3: '三', 4: '四', 5: '五', 6: '六', 7: '七', 8: '八', 9: '九'}.get(count, str(count))
+    guide = guide.replace('九锤', numeral+'锤').replace('九个施工阶段', numeral+'个施工阶段')
+    (target/(numeral+'锤对位图.html')).write_text(guide.replace('__STAGE_MODEL__',payload),'utf8')
     with (target/'逐锤备料.csv').open('w',encoding='utf-8-sig',newline='') as f:
         writer=csv.writer(f)
         writer.writerow(['游戏成品件']+[x['title'] for x in steps]+['总计','物品类名'])

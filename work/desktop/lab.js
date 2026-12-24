@@ -25,9 +25,17 @@ export function attachLab(api,editor){
  modal.id='lab';modal.setAttribute('aria-labelledby','labHeading')
  document.body.appendChild(modal)
  let catalog,run,plan,source,kind,models,seq=0,task,activeTab='works',pending=false,selection=[]
- let selectedSequence=null
- const sequence=()=>kind==='rose'?catalog?.list?.rose?.sequence:null
- const staged=()=>!!sequence()&&!!selectedSequence
+ let selectedSequence=null,quick=true
+ const compact=()=>kind==='rose'&&selectedSequence==='five'&&!!catalog?.compact
+ const sequence=()=>kind==='rose'?(compact()?catalog.compact:catalog?.list?.rose?.sequence):null
+ const staged=()=>!!sequence()&&['five','nine'].includes(selectedSequence)
+ const segments=()=>compact()?'五锤':'九锤'
+ function reportButtons(){
+  const labels={palace:'构件实录',manual:'施工手册',comparison:'同机位实景'}
+  const buttons=['palace','manual','comparison'].filter(key=>catalog?.reports?.includes(key))
+  if(!buttons.length)return ''
+  return '<div class="labRecords">'+buttons.map(k=>'<button type="button" data-report="'+k+'" class="quiet">'+labels[k]+icon(ArrowUpRight)+'</button>').join('')+'</div>'
+ }
  const tip=(msg,warn=false)=>{
   const el=q('labMsg')
   if(!modal.open||!el)return toast(msg)
@@ -47,11 +55,12 @@ export function attachLab(api,editor){
  function works(){
   const deck=q('labWorks')
   if(!catalog?.list){deck.textContent='精选工程未安装。仍可使用 DevKit 检查当前工程。';return}
-  deck.innerHTML='<div class="labCards">'+showExample('rose','绯蔷宫 · 玫瑰花走廊','工坊设计　/　2,148 件　·　'+(catalog.list.rose.sequence?'双锤或九锤':'两锤'),
+  deck.innerHTML='<div class="labCards">'+showExample('rose','绯蔷宫 · 玫瑰花走廊','工坊设计　/　2,148 件　·　'+(catalog.compact?'两锤、五锤、九锤':catalog.list.rose.sequence?'双锤或九锤':'两锤'),
     '沿七重花拱走进玻璃中殿。花廊参考长情的视频，双塔与花房为新设计。外观需 Deluxe Dreamhouse。')+
    showExample('clock','蒸汽朋克小屋','LolsAtLance　/　Wikily #212　·　施工版',
     '保留原皮肤和烟囱顶高度，修整屋面和栏杆。施工版 628 件，需两处落地标高。封面为 DevKit 现场。')+
-   '</div><div class="labNote"><div><strong>原作剩下的 14 件</strong>'+
+   '</div>'+(catalog.reports?.length?'<div class="labNote"><div><strong>绯蔷宫 · 施工记录</strong><p>查看真实落成顺序、模型与皮肤变体。</p></div>'+reportButtons()+'</div>':'')+
+   '<div class="labNote"><div><strong>原作剩下的 14 件</strong>'+
    '<p>放宽碰撞后仍有 10 面斜墙和 2 个短门框卡在翻转检查。2 扇木门又依赖门框。默认碰撞下还要处理其他 26 件。</p></div>'+
    action('original-issues','定位这 14 件')+'</div>'
  }
@@ -101,6 +110,7 @@ export function attachLab(api,editor){
  }
  const locate=(ids,name)=>'<button class="labLocate" data-locate="'+(selection.push(ids)-1)+'">'+icon(Crosshair)+esc(name)+' · '+count(ids.length)+'</button>'
  function report(r,tag){
+  const other=r?.otherSkinParameters
   const ok=r.verified
   const trial=r.appearanceTrial,finish=r.finishSkins
   const skin=skinTally(plan,r)
@@ -129,12 +139,15 @@ export function attachLab(api,editor){
    (skin.wanted?pair('DevKit 实体皮肤类匹配',count(skin.matched)+' / '+count(skin.wanted)):'')+
    (r.observedCosmetics?pair('模组与皮肤编号匹配',count(r.observedCosmetics-r.cosmeticDifferences.length)+' / '+count(r.observedCosmetics)):'')+
    (r.observedSkinVariants?pair('皮肤变体参数匹配',count(r.observedSkinVariants-r.skinVariantDifferences.length)+' / '+count(r.observedSkinVariants)):'')+
+   (other?.checked?pair('其他皮肤参数匹配',count(other.checked-other.differences.length)+' / '+count(other.checked)):'')+
    (skin.unbuilt?pair('尚无实体可核对的皮肤',count(skin.unbuilt)+' 件'):'')+
    (painted?pair('指定染色记录匹配',count(painted-r.paintDifferences.length)+' / '+count(painted)):'')+
    (r.flipDifferences.length?pair('翻转不一致',count(r.flipDifferences.length)):'')+
    (r.variantDifferences?.length?pair('结构变体不一致',count(r.variantDifferences.length)):'')+'</div>'+
    (r.skinDifferences.length?'<p class="labWarn">有 '+count(r.skinDifferences.length)+' 件外观未在该测试地图匹配。工坊使用本机模组预览，客户端装载后的效果仍需游戏核验。</p>':'')+
    (r.skinVariantDifferences?.length?'<p class="labWarn">有 '+count(r.skinVariantDifferences.length)+' 件未保留指定的皮肤或变体参数，可能显示默认造型。建筑件数单独统计。</p>':'')+
+   (other?.differences.length?'<p class="labWarn">有 '+count(other.differences.length)+' 件的其他皮肤参数有差异。请在构件实录查询 '+
+     esc(other.differences.slice(0,4).map(x=>'#'+x.id).join('、'))+(other.differences.length>4?' 等':'')+'。参数差异未必影响外观。</p>':'')+
    (trial?'<h4>独立皮肤试验 · Dreamhouse</h4><div class="labStats">'+
     pair('模板锤保留变体',count(trial.native)+' / '+count(trial.requested))+
     pair('补应用后保留变体',count(trial.menu)+' / '+count(trial.requested))+
@@ -149,6 +162,7 @@ export function attachLab(api,editor){
    if(!by.has(a.reason))by.set(a.reason,[])
    by.get(a.reason).push(a.index)
   }
+  if(r?.otherSkinParameters?.differences?.length)by.set('其他皮肤参数',r.otherSkinParameters.differences.map(x=>x.id))
   let rows=kind==='original'?'<h4>原件中最后 14 件的位置</h4><div class="locates">'+catalog.list.original.groups.map(g=>locate(g.ids,g.label)).join('')+'</div>':''
   if(kind==='clock'&&catalog.list.clock.groups){
    rows+='<h4>施工版调整 · 原件改动 39 件，新增 13 件</h4>'+
@@ -166,18 +180,21 @@ export function attachLab(api,editor){
  function makePanel(){
   const route=sequence(),multi=staged()
   const toggle=route?'<div class="labRoute" role="group" aria-label="施工方式">'+
-   '<button id="labPairMode" type="button" aria-pressed="'+!multi+'">原稿 · 两锤</button>'+
-   '<button id="labSeqMode" type="button" aria-pressed="'+multi+'">分系列 · 九锤</button></div>':''
+   '<button id="labPairMode" type="button" aria-pressed="'+!multi+'">原稿两锤</button>'+
+   (catalog.compact?'<button id="labFiveMode" type="button" aria-pressed="'+compact()+'">完整五锤</button>':'')+
+   '<button id="labSeqMode" type="button" aria-pressed="'+(multi&&!compact())+'">分层九锤</button></div>':''
   const joinHelp=multi?'<p>每锤只使用一个皮肤系列。关闭施工时套用皮肤，保留染色。每次完工选择「应用皮肤 → 模板皮肤 → 完成」。</p>'+
-   '<details id="labAnchors"><summary>查看九锤顺序与对位件</summary><small>点击一项，选中本锤的首件和实测吸附的已建构件。导出的 ZIP 含离线对位图。</small>'+
+   '<details id="labAnchors"><summary>查看'+segments()+'顺序与对位件</summary><small>点击一项，选中本锤的首件和实测吸附的已建构件。导出的 ZIP 含离线对位图。</small>'+
    route.steps.map((s,i)=>'<button class="quiet" data-anchor="'+i+'"><span>'+String(i+1).padStart(2,'0')+'　'+esc(s.title)+'</span>'+count(s.count)+'</button>').join('')+'</details>':''
   q('labTest').innerHTML='<section class="labInput"><div class="labTitle">当前工程</div><h3>'+esc(project().name||'未命名工程')+'</h3>'+
-   toggle+'<div class="labPills">'+count(plan.n)+' 件　·　'+(multi?'九锤　/　八次吸附':
+   toggle+'<div class="labPills">'+count(plan.n)+' 件　·　'+(multi?segments()+'　/　'+(route.steps.length-1)+' 次吸附':
     plan.parts.length+' 锤'+(plan.parts.length>1?'　/　'+plan.parts.map(a=>count(a.ids.length)).join(' + '):''))+'</div>'+joinHelp+
    (multi?'':plan.anchors?'<p>先完成主段并释放模板。第二锤保持同向，让两个指定参考件吸附。实测会让角色横移 52 厘米，检查能否回到同一原点。</p>':
     plan.parts.length>1?'<p class="labWarn">没有唯一的接缝参考。将按文件顺序试放，原点或朝向变化时停止。</p>':'')+
    (plan.locked?'<p>会从空场建起，包含 '+count(plan.locked)+' 件锁定底图。</p>':'')+
    '<h4>测试条件</h4><p>本机 DevKit 5.8 · 单人测试地图。保留默认碰撞，自动备料，停工后尝试换站位。</p>'+
+   '<label><input type="checkbox" id="labQuick" '+(quick?'checked':'')+'>施工时加速测试世界至 8 倍</label>'+
+   '<small>每锤结束还原时间。只影响独立场景，实际提速受帧率影响。取消勾选可按正常速度复测。</small>'+
    (multi?'<p>启动时只读挂载本机 Dreamhouse 9404233，需约 1.5 GB 临时空间。由游戏完工菜单应用外观，不逐件补应用。</p>':
     '<label><input type="checkbox" id="labLedge" '+(['original','clock'].includes(kind)?'checked':'')+'>启用小屋的 325 厘米高台</label>'+
     '<small>平面停工后补入测试地面，不写入模板。已有 DevKit 会话时不会接管。</small>')+
@@ -185,11 +202,35 @@ export function attachLab(api,editor){
     '<label><input type="checkbox" id="labDreamhouse">挂载本机 Dreamhouse 皮肤并复测变体</label>'+
     '<small>仅支持已验证的 9404233 版本。需约 1.5 GB 临时空间。先保留原生结果，再在独立场景中补应用变体。</small>':'')+
    (plan.outside.length?'<p class="labWarn">构件超出原生读回范围。相对原点 X、Y 各限 ±4,500 cm，Z 限 ±6,000 cm。</p>':'')+
-   '<div class="labActions">'+button('labRun',multi?'启动九锤实测':'启动 DevKit 实测',Play,'primary')+
-   button('labFile',multi?'导出九锤原生模板 ZIP':plan.parts.length>1?'导出分段 ZIP':'导出实测输入 JSON',Download)+'</div>'+
+   '<div class="labActions">'+button('labRun',multi?'启动'+segments()+'实测':'启动 DevKit 实测',Play,'primary')+
+   button('labFile',multi?'导出'+segments()+'原生模板 ZIP':plan.parts.length>1?'导出分段 ZIP':'导出实测输入 JSON',Download)+'</div>'+
    '<small>冷启动需要几分钟。可以关闭面板继续编辑，任务只使用启动时的工程副本。</small></section>'+
-   '<section class="labOutput"><div id="labLive" role="status"></div><div id="labProof"></div><div id="labIssues"></div></section>'
+   '<section class="labOutput"><div id="labLive" role="status"></div>'+(kind==='rose'?reportButtons():'')+'<div id="labProof"></div><div id="labIssues"></div></section>'
   q('labFile').disabled=!plan.n
+  q('labQuick').onchange=e=>{quick=e.target.checked}
+ }
+ function traceExcerpt(record){
+  if(!record?.wanted)return ''
+  const a=record.actor, d=record.wanted
+  const asset=path=>(path||'').split('.').pop()
+  const tag=(s,id,params,extra)=>{
+   if(s==='None')return '无皮肤'
+   const items=[...(params||[])]
+   if(extra.floatParams?.length)items.push('数值 '+JSON.stringify(extra.floatParams))
+   if(extra.nameParams?.length)items.push('名称 '+extra.nameParams.join(' '))
+   if(extra.objectParams?.length)items.push('对象 '+extra.objectParams.map(asset).join(' '))
+   return (id||asset(s))+' · '+(items.join(' ')||'参数空')
+  }
+  const pose=v=>v?.map(x=>String(+x.toFixed(3))).join(' / ')||'未读到'
+  return '<div class="labExcerpt"><strong>最近落成　#'+count(record.id)+'　'+esc(asset(d.cl))+'</strong>'+
+   '<small>第 '+count(record.stage)+' 锤 · 文件 '+count(record.file)+' → 上传 '+count(record.upload)+
+   ' → 建造 '+count(record.built)+'（下标从 0 开始）</small>'+
+   (a?'<small>世界 XYZ　'+pose(a.location)+' cm<br>Roll / Pitch / Yaw　'+pose(a.rotation)+'°</small>'+
+    '<small>目标　'+esc(tag(d.skin,d.family,d.strings,d.params||{}))+'　/　落成　'+esc(tag(a.skin,a.cosmeticVariant,a.skinStrings,
+      {floatParams:a.skinFloats,nameParams:a.skinNames,objectParams:a.skinObjects}))+'</small>'+
+    '<small>可见模型　'+esc(a.visibleMeshes?.map(asset).join(' + ')||'暂未读到')+'</small>':
+    '<small>尚未取得实体。</small>')+
+   '<small>显示本批最后一件的首次读数。完工外观请看构件实录。</small></div>'
  }
  function status(){
   const w=run?.worker,p=run?.progress,r=run?.summary
@@ -201,11 +242,12 @@ export function attachLab(api,editor){
   trigger.title=busy?(following?'补应用变体 · ':'DevKit 验证中 · ')+count(completed)+' / '+count(total):'在本机用模板锤验证工程'
   if(!modal.open||!plan||!q('labLive'))return
   const same=(r?.fingerprint??w?.fingerprint)===plan.fingerprint&&
-   !!(r?.roseSequence??w?.roseSequence)===staged()
+   !!(r?.roseSequence??w?.roseSequence)===staged()&&!!(r?.roseCompact??w?.roseCompact)===compact()
   const proof=staged()?sequence().summary:catalog?.list?.[kind]?.summary
   const latest=!!r&&same&&['complete','partial'].includes(r.state)
   const summary=latest?r:proof
   q('labRun').disabled=busy||pending||!plan.n||!!plan.outside.length
+  q('labQuick').disabled=busy||pending
   if(q('labLedge'))q('labLedge').disabled=busy||pending
   if(q('labDreamhouse'))q('labDreamhouse').disabled=busy||pending
   const folder=button('labFolder','记录目录',FolderOpen,'quiet')
@@ -217,17 +259,20 @@ export function attachLab(api,editor){
     '<div class="labLiveRow"><b>'+count(completed)+' / '+count(total)+'</b><span>'+esc(phase)+'</span></div>'+
     '<progress max="'+Math.max(1,Number(total))+'" value="'+Number(completed??0)+'"></progress><p>'+esc(msg)+'</p>'+
     (w?.phase==='scene'&&w.waitReason?'<p class="labWarn">'+esc(w.waitReason)+'</p>':'')+
+    traceExcerpt(p?.lastPlaced)+
     '<div class="row">'+folder+'<span class="spacer"></span>'+(run.cancelled?'':button('labStop','停止验证',Ban,'quiet bad'))+'</div>'
   }else if(run){
    const message=!w?.done?'进程已结束，未收到结束回报。请查看验证日志。':!same?'上次记录属于另一版工程。':
     latest?'本机验证已结束':w.message
    line='<div class="row"><span>'+esc(message)+'</span><span class="spacer"></span>'+folder+'</div>'+
+    (run.hasReport?button('labInspector',same?'查看本次构件实录':'查看上次构件实录',Layers,'quiet'):
+     w?.placementLog?'<p class="labHint">可在记录目录查询逐件 CSV 和数据库。</p>':'')+
     (w?.warnings??[]).map(m=>'<p class="labWarn">'+esc(m)+'</p>').join('')
   }
   q('labLive').innerHTML=line
   const prior=latest&&!r.appearanceTrial&&proof?.appearanceTrial
   const expanded=q('labTrialExample')?.open?' open':''
-  q('labProof').innerHTML=summary?(proof?.verified?button('labPhotos','工坊预览与随附实测照片',Layers,'quiet'):'')+
+  q('labProof').innerHTML=summary?(proof?.verified&&!compact()?button('labPhotos','工坊预览与随附实测照片',Layers,'quiet'):'')+
    report(summary,latest?'本机记录':'随附记录')+
    (prior?'<details id="labTrialExample"'+expanded+'><summary>对照随附的皮肤复测记录</summary>'+report(proof,'随附记录')+'</details>':'')+
    (proof?.verified?stock():''):
@@ -268,7 +313,8 @@ export function attachLab(api,editor){
   kind=Object.keys(catalog?.list??{}).find(k=>catalog.list[k].fingerprint===s.fingerprint)
   if(sequence()&&selectedSequence===null){
    const previous=run?.summary??run?.worker
-   selectedSequence=previous?.fingerprint===s.fingerprint?!!previous.roseSequence:true
+   selectedSequence=previous?.fingerprint===s.fingerprint?
+    (!previous.roseSequence?'pair':previous.roseCompact&&list.compact?'five':'nine'):list.compact?'five':'nine'
   }
   works();makePanel();status();await poll()
  }
@@ -345,17 +391,19 @@ export function attachLab(api,editor){
  async function perform(b){
   if(b.dataset.pane)return tab(b.dataset.pane)
   if(b.id==='labClose')return modal.close()
+  if(b.dataset.report)return send('hammerReport',{key:b.dataset.report})
+  if(b.id==='labInspector')return send('hammerReport',{key:'run',job:run.id})
   if(b.id==='showExports')return send('hammerFolder',{projects:true})
   if(pending)return
   pending=true
   try{
    if(b.dataset.demo)return await openExample(b.dataset.demo)
-   if(sequence()&&(b.id==='labPairMode'||b.id==='labSeqMode')){
-    const next=b.id==='labSeqMode'
-    if(next===staged())return
+   if(sequence()&&['labPairMode','labSeqMode','labFiveMode'].includes(b.id)){
+    const next=b.id==='labSeqMode'?'nine':b.id==='labFiveMode'?'five':'pair'
+    if(next===selectedSequence)return
     selectedSequence=next
     makePanel()
-    tip(next?'分系列包保留原稿的全部构件。只在 DevKit 单机地图验证过。':'原稿按主楼、花廊分两锤，装饰箱在本机测试中会显示默认造型。')
+    tip(staged()?'分系列包保留原稿的全部构件。只在 DevKit 单机地图验证过。':'原稿按主楼、花廊分两锤，装饰箱在本机测试中会显示默认造型。')
     return
    }
    if(staged()&&b.dataset.anchor!=null){
@@ -391,9 +439,9 @@ export function attachLab(api,editor){
    }
    if(b.id==='labFile'){
     if(!staged())return plan.exportFile(editor.download)
-    const bytes=Uint8Array.from(atob(await send('rosePackage')),s=>s.charCodeAt(0))
+    const bytes=Uint8Array.from(atob(await send('rosePackage',{compact:compact()})),s=>s.charCodeAt(0))
     if(snapshot()!==source||!staged())throw Error('工程或施工方式已变化，请重新导出。')
-    return editor.download(bytes,' · 九锤与对位说明.zip','application/zip')
+    return editor.download(bytes,' · '+segments()+'与对位说明.zip','application/zip')
    }
    if(b.id==='labFolder')return await send('hammerFolder',{job:run.id})
    if(b.id==='labStop'){
@@ -406,7 +454,7 @@ export function attachLab(api,editor){
     const {parts,fingerprint,anchors}=plan
     const ledge=!!q('labLedge')?.checked
     await send('hammerStart',{body:source,parts,fingerprint,ledge,snapTest:anchors,
-     roseSequence:staged(),dreamhouse:staged()||!!q('labDreamhouse')?.checked})
+     roseSequence:staged(),roseCompact:compact(),quick,dreamhouse:staged()||!!q('labDreamhouse')?.checked})
     tip('验证已启动，可回到编辑器继续工作。')
     await poll()
    }

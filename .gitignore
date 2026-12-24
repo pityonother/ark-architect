@@ -27,6 +27,11 @@
 !/work/**/package.json
 !/work/**/package-lock.json
 !/work/**/index.html
+!/work/devkit/rose-map/*.html
+!/work/hammer_lab/*.cpp
+!/work/hammer_lab/*.hpp
+!/work/hammer_lab/*.cmd
+!/work/hammer_lab/CMakeLists.txt
 !/work/design/plan.html
 !/work/wikily/start.html
 !/work/recording/Recorder.html

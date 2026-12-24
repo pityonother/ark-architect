@@ -111,6 +111,18 @@ class SequenceTests(unittest.TestCase):
                 self.assertNotIn(i,restored)
                 restored[i]=rose.translated(e,delta,1)
         self.assertEqual(items,restored)
+        short=rose.prepare(dict(request,roseCompact=True,roseSequence=True,labSpeed='quick'))
+        self.assertEqual([len(q['ids']) for q in short['parts']],[782,449,246,291,380])
+        self.assertEqual(short['labSpeed'],'quick')
+        for p,(_,anchor,delta,_) in zip(short['parts'],rose.steps_for(short),strict=True):
+            self.assertEqual(p['ids'][0],anchor)
+            self.assertEqual(p['template']['snapOverrides'],[0])
+            self.assertEqual(len({r['skinVariant'] for r in p['template']['entries']}-{0}),1)
+            for i,e in zip(p['ids'],p['template']['entries'],strict=True):
+                self.assertEqual(items[i],rose.translated(e,delta,1))
+        self.assertEqual(request,source)
+        with self.assertRaises(ValueError):
+            rose.prepare(dict(request,labSpeed='faster'))
         request['parts'][0]['template']['entries'][0]['loc']['x']+=1
         with self.assertRaises(ValueError):
             rose.prepare(request)

@@ -95,6 +95,16 @@ def translated(row, delta, sign=-1):
     return result
 
 
+FIVE_GROUPS = ((1, 3, 5), (2, 4, 6), (7,), (8,), (9,))
+FIVE_TITLES = ('基座与立体骨架', '三层立面', '玻璃屋顶与灯饰', '檐饰与花园步道', '玫瑰花廊与庭园')
+
+
+def steps_for(job):
+    if not job.get('roseCompact'):
+        return STEPS
+    return tuple((name, *STEPS[group[0]-1][1:]) for name, group in zip(FIVE_TITLES, FIVE_GROUPS))
+
+
 def prepare(original):
     """Convert only a known, untouched stock job. All coordinates round-trip."""
     if (original.get('fingerprint') != STOCK or signature(original['parts']) != STOCK
@@ -108,17 +118,30 @@ def prepare(original):
         groups[phase(i, e)-1].append(i)
     job = dict(id=original['id'], fingerprint=STOCK, ledge=False, dreamhouse=True,
                roseSequence=True, snapTest=True, parts=[])
-    for number, ((title, anchor, offset, _), ids) in enumerate(zip(STEPS, groups), 1):
+    if 'labSpeed' in original:
+        if original['labSpeed'] not in ('quick', 'stock'):
+            raise ValueError('不支持的试验速度')
+        job['labSpeed'] = original['labSpeed']
+    if original.get('roseCompact') is True:
+        job['roseCompact'] = True
+    # Keep each source section's first anchor in place even when it becomes
+    # an interior row. Otherwise the five measured files change on re-export.
+    for (_, anchor, _, _), ids in zip(STEPS, groups, strict=True):
         ids.remove(anchor)
         ids.insert(0, anchor)
+    instructions = INSTRUCTIONS
+    if job.get('roseCompact'):
+        groups = [[i for g in cluster for i in groups[g-1]] for cluster in FIVE_GROUPS]
+        instructions = '绯蔷宫 · 按 01 至 05 顺序，施工时关闭自动套皮肤，保留染色。完工选模板皮肤。'
+    for number, ((title, anchor, offset, _), ids) in enumerate(zip(steps_for(job), groups, strict=True), 1):
         rows = [translated(source[i], offset) for i in ids]
-        if (not 0 < len(rows) <= 2000 or len({e['skinVariant'] for e in rows} - {0}) != 1
+        if (not 0 < len(rows) <= 2000 or ids[0] != anchor or len({e['skinVariant'] for e in rows} - {0}) != 1
                 or any(translated(row, offset, 1) != source[i] for row, i in zip(rows, ids))
                 or any(abs(row['loc'][k]) > limit for row in rows
                        for k, limit in zip('xyz', (4500, 4500, 6000)))):
             raise ValueError('分段、坐标或系列有误，第 %d 锤' % number)
         template = dict(original['parts'][0]['template'], name=f'{number:02} 绯蔷宫 · {title}',
-                        entries=rows, description=INSTRUCTIONS, snapOverrides=[0])
+                        entries=rows, description=instructions, snapOverrides=[0])
         job['parts'].append(dict(ids=ids, template=template))
     return job
 
@@ -136,7 +159,7 @@ def judge(job, scene, actors, reference):
     actual = {s['id']: s for s in actors}
     stages = scene['stages']
     if (len(wanted) != 2148 or len(actors) != len(wanted) or actual.keys() != wanted.keys()
-            or len(stages) != len(STEPS) or not all(s.get('accepted') and s.get('selected')
+            or len(stages) != len(steps_for(job)) or not all(s.get('accepted') and s.get('selected')
             and s.get('flags') == dict(build=True, apply=False, paint=True, resolve=False) and s['nativeRoundtrip']
             and not s['changedOnUpload'] and (not n or (s['snapped'] and s['displacement'] <= .08))
             for n, s in enumerate(stages))):
@@ -148,7 +171,7 @@ def judge(job, scene, actors, reference):
             raise ValueError('结构类型与工程不符')
         if row['skin'] == 'None':
             if (seen['skin'] != 'None' or seen['mod'] or seen['cosmetic'] or seen['applied']
-                    or seen['strings'] or seen['floats'] or seen['extras']):
+                    or seen['strings'] or seen['floats'] or seen['extras'] or seen.get('objects')):
                 extras.append(i)
             continue
         if '/DecorBox/' in row['structure']:
@@ -156,7 +179,7 @@ def judge(job, scene, actors, reference):
         if (seen['skin'] != row['skin'] or seen['mod'] != row['skinId']
                 or seen['cosmetic'] != row['skinVariant'] or not seen['applied']
                 or seen['strings'] != row['skinData']['stringParams']
-                or seen['floats'] or seen['extras']):
+                or seen['floats'] or seen['extras'] or seen.get('objects')):
             params.append(i)
         digest = mesh_digest(c['asset'].rsplit('.', 1)[0] for c in seen['visible'])
         if reference['models'][str(i)] != digest:

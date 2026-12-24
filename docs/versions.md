@@ -27,14 +27,16 @@
 - **`v2.1.1` 加入本机皮肤挂载与双锤变体对照**。保留挂载后的自动建造成品、逐件补应用结果和工坊预览的九个机位，共 27 张原图。
 - **`v2.1.2` 加入分系列九锤施工**。快照带九锤原生文件、对位图、模型核对基准与 36 张对照原图。只采集安装目录索引中哈希相符的指定照片，不复制 DevKit 工程、模组或个人记录。校准后的网格随独立资源库成对保存。复原相同模型时请使用快照里的 `catalog.db` 和 `resources.pack`。
 
+- **`v2.2.0` 加入五锤施工、独立世界加速和逐件查询**。桌面快照包含五锤原版施工包、52 组已核对的 Dreamhouse 变体索引、通用实录查看器和现场采集代码。本机快照还按清单单独保存 `outputs/方舟工坊实测/` 下的绯蔷宫和蒸汽朋克小屋实录，包括八柱转向稿、12 份记录、同机位照片、C++ 调试台源码和回放程序。恢复后可以直接打开 `构件实录.html` 或运行 `Run.cmd`。如需单步调试，请在恢复目录按 README 重新生成 Visual Studio 工程。这些案例无需随工坊启动加载。个人任务目录与单独挂载的模组均未收录。
+
 ## 桌面版
 
 以下操作在仓库根目录执行。恢复结果位于 `local-data/restores/desktop-copy/`，目录内的程序通过相对路径找到同版资源。要恢复其他版本，替换版本号并另选空目录名。完整重建另需同一提交的源码和依赖。恢复目录内没有开发工具时请勿运行资源刷新。
 
 ```powershell
-python -B tools/local_data.py verify v2.1.2
-python -B tools/local_data.py verify v2.1.2 --live
-python -B tools/local_data.py restore v2.1.2 desktop-copy --app-only
+python -B tools/local_data.py verify v2.2.0
+python -B tools/local_data.py verify v2.2.0 --live
+python -B tools/local_data.py restore v2.2.0 desktop-copy --app-only
 python -B tools/verify_desktop.py local-data/restores/desktop-copy/outputs/ARK-Architect-V2
 ```
 

@@ -61,6 +61,7 @@ def skintrace(s):
                 kind=str(s.current_variant_tag), strings=list(s.skin_persistent_data.string_params),
                 floats=list(s.skin_persistent_data.float_params),
                 extras=[str(n) for n in s.skin_persistent_data.name_params],
+                objects=[path(n) for n in s.skin_persistent_data.object_params],
                 colors=list(s.structure_colors), visible=visible)
 
 

@@ -104,6 +104,7 @@ class Worker:
             dump(self.folder/'job.json', job)
             self.sequence = True
             self.info['roseSequence'] = True
+            self.info['roseCompact'] = bool(job.get('roseCompact'))
         self.info.update(total=self.total,stageCount=len(job['parts']),fingerprint=job.get('fingerprint',''),
                          name=job['parts'][0]['template']['name'],ledge=job.get('ledge',False))
         self.server,project,exe,version = locate()
@@ -327,6 +328,18 @@ unreal.SystemLibrary.quit_editor()
             self.start()
             self.run()
             state,message = self.summary['state'],self.summary['detail']
+            if state in ('complete', 'partial') and self.scene.exists():
+                try:
+                    from placement_log import publish, other_skin_parameters
+                    log_path = publish(self.folder, self.warnings)
+                    self.info['placementLog'] = log_path.name
+                    details = other_skin_parameters(log_path)
+                    if details['checked']:
+                        self.summary['otherSkinParameters'] = details
+                        dump(self.folder/'summary.json', self.summary)
+                except Exception as exc:
+                    traceback.print_exc()
+                    self.warnings.append('保留现场记录，逐件索引生成失败。'+str(exc)[:180])
         except Cancelled:
             state,message='cancelled','已取消，尚未施工'
         except Exception as exc:

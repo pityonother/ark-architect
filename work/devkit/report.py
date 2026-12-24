@@ -33,6 +33,9 @@ def validate(req):
         raise ValueError('缺少本机任务编号')
     if (type(req.get('ledge',False)) is not bool or type(req.get('snapTest',False)) is not bool
             or type(req.get('dreamhouse',False)) is not bool
+            or type(req.get('roseCompact', False)) is not bool
+            or req.get('roseCompact') and req.get('roseSequence') is not True
+            or req.get('labSpeed', 'stock') not in ('stock', 'quick')
             or not 1 <= len(req['parts']) <= 64):
         raise ValueError('请先检查分段设置')
     all_ids = set()
@@ -74,6 +77,7 @@ def summarize(scene):
                 observedCosmetics=0,cosmeticDifferences=[],observedSkinVariants=0,skinVariantDifferences=[])
     if scene.get('roseSequence'):
         root['roseSequence'] = True
+        root['roseCompact'] = bool(scene.get('roseCompact'))
         root['observedIndices'] = [p[0] for s in scene['stages']
                                    for p in s.get('comparison',{}).get('pairs',[])]
     for order,r in enumerate(scene['stages'],1):

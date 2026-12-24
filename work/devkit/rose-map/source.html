@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从保存到完工 · 模板锤皮肤逻辑</title>
+<style>
+:root{--ink:#183e36;--warm:#943d35;--paper:#f8f6ef;--rule:#c5cec5}
+*{box-sizing:border-box}html{scroll-padding-top:21px}body{margin:0;background:var(--paper);color:#202f2b;font:16px/1.86 "Microsoft YaHei UI","PingFang SC",sans-serif}a{color:#266455;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#86a698}a:hover{color:var(--warm)}a:focus-visible,summary:focus-visible{outline:3px solid #be7245;outline-offset:3px}
+header{background:#143b34;color:#eeeade}.wrap{max-width:1520px;margin:auto;padding:0 clamp(18px,4vw,66px)}
+header .wrap{display:flex;align-items:center;gap:18px;justify-content:space-between;padding-block:17px;font-size:14px;flex-wrap:wrap}header a{color:white;text-decoration:none}header a:hover{color:#ffc8ac}header nav{display:flex;flex-wrap:wrap;gap:8px 24px}header b{letter-spacing:.13em;font-size:13px}
+.body{display:grid;grid-template-columns:240px minmax(0,940px);justify-content:center;gap:clamp(30px,4.5vw,78px);padding-block:38px 82px}
+aside{max-height:calc(100vh - 38px);position:sticky;top:18px;overflow:auto;scrollbar-width:thin;scrollbar-color:#c1ccc4 transparent;border-top:2px solid var(--ink);padding-top:13px}summary{cursor:pointer;color:var(--ink);font-weight:700;font-size:15px;margin-bottom:10px}
+#toc a{display:flex;gap:11px;padding:6px 7px;color:#425d52;text-decoration:none;font-size:14px;line-height:1.5;border-left:2px solid transparent}#toc a span{font:12px/1.8 Consolas,monospace;color:#6a7b72}#toc a.sub{padding-left:36px;font-size:13px}#toc a[aria-current],#toc a:hover{background:#e8ede5;border-color:#275e4e;color:#153e36}aside .foot{font-size:12px;line-height:1.8;border-top:1px solid var(--rule);padding-top:12px;margin-top:14px;color:#52665d}
+article{min-width:0;overflow-wrap:anywhere}article .kicker{font-size:12px;letter-spacing:.11em;color:var(--warm);font-weight:700}h1,h2,h3{font-family:"Source Han Serif SC","Songti SC",STSong,SimSun,serif;color:var(--ink);text-wrap:balance}
+h1{font-size:clamp(29px,3vw,44px);letter-spacing:.03em;line-height:1.25;margin:13px 0 19px}h2{font-size:27px;line-height:1.45;margin:40px 0 18px;padding-top:20px;border-top:1px solid var(--rule)}h3{font-size:21px;margin:22px 0 10px}p{margin:11px 0}ul,ol{padding-left:1.55em}li{margin:9px 0;padding-left:4px}li::marker{color:var(--warm);font-weight:bold}strong{color:var(--warm)}
+code,pre{font:14px/1.55 "Cascadia Mono",Consolas,monospace;overflow-wrap:anywhere}code{background:#e9eee7;color:#164c3e;padding:2px 4px;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}pre{background:#143630;color:#f2eee1;padding:20px;white-space:pre-wrap}pre code{padding:0;background:none;color:inherit;line-height:1.8}
+.scroll{overflow:auto;margin:18px 0}table{border-collapse:collapse;text-align:left;font-size:14px;line-height:1.7;table-layout:auto;width:100%}th,td{padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}th{background:#e5ebe2;color:#214e40;white-space:nowrap}td:first-child{min-width:110px}td code{font-size:13px}#chain td:first-child{width:135px}#chain td:nth-child(2){width:32%}
+.compare{margin:24px 0 12px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0}figure img{width:100%;height:auto;display:block}figcaption{font-size:13px;padding-top:6px;color:#485e52}
+.note{font-size:14px;color:#42594f;padding:12px 15px;background:#e6ece3;border-left:3px solid #316656}.links{margin:14px 0;display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px}
+@media(max-width:1050px){.body{grid-template-columns:202px minmax(0,1fr);gap:24px}.wrap{padding-inline:22px}body{font-size:15px}}
+@media(max-width:850px){.body{display:block;padding-top:16px}aside{position:static;max-height:none;margin-bottom:24px;border-top:0;border-bottom:1px solid var(--rule);padding:0}aside .foot{display:none}#toc{padding-bottom:12px}.wrap{padding-inline:16px}header .wrap{gap:6px;padding-block:12px}header nav{font-size:13px;gap:5px 16px}h1{font-size:29px}h2{font-size:23px}summary{margin:0 0 12px}.scroll table{min-width:615px}.scroll{border-right:1px solid var(--rule)}}
+@media(max-width:570px){.compare{grid-template-columns:1fr}body{font-size:15px}header b{font-size:12px}header nav{gap:5px 12px}.links{font-size:13px}h1{text-wrap:initial;font-size:27px}}
+</style></head>
+<body><header><div class="wrap"><b>ARK ARCHITECT　/　绯蔷宫</b>
+<nav><a href="原版模板锤逐件追踪.html">逐件追踪 ↗</a><a href="完工菜单推演.html">菜单推演 ↗</a><a href="../同机位对照/绯蔷宫实景对照.html">同机位对照 ↗</a></nav></div></header>
+<main class="wrap body"><aside><details open id="chapters"><summary>研究目录</summary><nav id="toc" aria-label="章节"></nav></details><div class="foot">ARK DevKit 5.8.3<br>TestMapArea · 单机默认碰撞<br>Deluxe Dreamhouse 9404233<br><a href="原版模板锤皮肤逻辑.md">查看 Markdown 原文</a></div></aside>
+<article><div class="kicker">工程记录　/　可编辑蓝图 · C++ 调试行号 · 实体核对</div>
+<!--SOURCE-->
+</article></main>
+<template id="illustration"><div class="compare">
+<figure><a href="../同机位对照/对照照片/before-08.png"><img alt="施工时直接套用皮肤，三段塔楼显示默认墙面" src="../同机位对照/对照照片/before-08.png"></a><figcaption>原两锤 · 施工时套皮肤，窗墙显示默认实墙。</figcaption></figure>
+<figure><a href="../同机位对照/对照照片/five-08.png"><img alt="分系列原版完工，三段塔楼恢复拱窗" src="../同机位对照/对照照片/five-08.png"></a><figcaption>五锤 · 完工后按系列套用，恢复上下成对的拱窗。</figcaption></figure>
+</div><div class="note">两图均由同一机位在独立编辑器世界拍摄。原版蓝图可直接查看。本机没有游戏开发方的 C++ 正文，文中行号和读写关系来自调试信息及对应编译程序。</div>
+<div class="links"><a href="../逐件核查/构件实录.html">逐件模型实录</a><a href="墙366前后记录.json">#366 前后记录</a><a href="停工对照.json">停工对照</a><a href="C++实测回放.json">C++ 实测回放</a><a href="加速复测.json">加速复测</a><a href="变体与蓝图下标.csv">52 组变体表</a><a href="挂载与菜单读取.json">模组与菜单读取</a><a href="编译版本与函数行号.json">编译信息</a></div>
+</template>
+<script>
+const headings=[...document.querySelectorAll('article h2,article h3')],toc=document.querySelector('#toc');
+headings[0].before(document.querySelector('#illustration').content.cloneNode(true));
+let count=0;
+const links=headings.map((h,i)=>{
+ const a=document.createElement('a');a.href='#'+h.id;
+ if(h.tagName==='H2'){const n=document.createElement('span');n.textContent=String(++count).padStart(2,'0');a.append(n)}
+ else a.className='sub';
+ a.append(h.textContent);toc.append(a);return a;
+});
+for(const t of document.querySelectorAll('table')){
+ const w=document.createElement('div');w.className='scroll';w.tabIndex=0;w.setAttribute('aria-label','表格，可左右滑动');
+ t.before(w);w.append(t);if(t.querySelector('th').textContent==='环节')t.id='chain';
+}
+const compact=matchMedia('(max-width:850px)'),chapters=document.querySelector('#chapters');
+if(compact.matches)chapters.open=false;
+toc.addEventListener('click',e=>{if(compact.matches&&e.target.closest('a'))chapters.open=false});
+let last=-1;
+function update(){let k=0;headings.forEach((x,i)=>{if(x.getBoundingClientRect().top<=65)k=i});
+ if(last===k)return;if(last>=0)links[last].removeAttribute('aria-current');links[k].setAttribute('aria-current','location');last=k;
+ if(!compact.matches){const a=links[k],box=document.querySelector('aside');
+ if(a.offsetTop<box.scrollTop||a.offsetTop+a.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=a.offsetTop-65}}
+addEventListener('scroll',update,{passive:true});update();
+</script></body></html>

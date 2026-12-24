@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>绯蔷宫 · 完工菜单推演</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#163630;--teal:#235c50;--muted:#50685d;--line:#d2d9ce;--rose:#96384c;--paper:#fffef9;--bg:#eff1e9;--amber:#9b510d}
+body{margin:0;font:14px/1.65 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+button,select{font:inherit;color:inherit;cursor:pointer;border:1px solid #c0cfc4;border-radius:6px;background:#fff;padding:7px 12px}
+button:hover,select:hover{border-color:#7c9b8b;background:#f4faf5}
+button[aria-pressed=true],button.primary{background:var(--teal);border-color:var(--teal);color:white}
+button:disabled{opacity:.43;cursor:default}:focus-visible{outline:3px solid #c07432;outline-offset:3px}
+h1,h2,p,h3{margin:0}h1{font:600 clamp(23px,2vw,32px)/1.4 "STZhongsong","SimSun",serif;letter-spacing:1px}
+h2{font-size:18px;letter-spacing:.02em}h3{font-size:15px}
+.wrap{max-width:1380px;margin:auto;padding:0 clamp(14px,3vw,52px)}
+header{background:#103d37;color:#fffdf4;border-bottom:3px solid #bf8f63}
+header .wrap,#presets,.line,.group,.row,.count,.hint,footer{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+header .wrap{gap:20px;min-height:118px;padding-block:18px}
+.sigil{flex:0 0 64px;width:64px;color:#eabb8b}
+.name{margin-right:auto}.name b{color:#eabb8b;font:13px/1.9 Consolas,monospace;letter-spacing:.15em}
+.scope{color:#dae6de;border-left:1px solid #658981;padding-left:20px}
+main{padding-bottom:20px}.hint{align-items:flex-start;border:1px solid #dec8a7;background:#fff7e5;border-radius:9px;padding:13px 17px;margin:20px 0 15px;color:#784411}
+.hint b{font-weight:700}.hint p{flex:1;min-width:min(290px,100%)}
+#presets{margin-bottom:15px}.row,.line,.count,footer{justify-content:space-between}
+.grid{display:grid;grid-template-columns:minmax(330px,.95fr) minmax(420px,1.13fr);gap:16px}
+.panel{border-radius:11px;border:1px solid var(--line);background:var(--paper);padding:20px;min-width:0}
+small{display:block;color:var(--muted);font-size:13px;margin:3px 0;line-height:1.65}
+#toggle{margin-left:auto}#toggle button{padding:4px 12px}
+.rule{padding-bottom:13px;border-bottom:1px solid var(--line);margin-bottom:15px}.rule small{margin-top:8px}
+#options{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#options button{padding:5px 9px;font-size:13px}
+#order{display:grid;gap:7px;padding:0;margin:14px 0;list-style:none}
+#order li{display:flex;align-items:center;gap:10px;min-height:65px;border:1px solid #d6dfd4;background:#f2f6ed;border-radius:7px;padding:8px 11px}
+#order .item{flex:1;min-width:0;overflow-wrap:anywhere}#order .item b{font-size:15px}#order .item small{font-size:12px;margin:0}
+#order .idx{font:600 18px/1 Consolas,monospace;color:#4e7566}
+#order button{padding:4px 8px}#order .group{gap:4px}
+.count>div:first-child{font-size:16px;font-weight:600}.count span{display:block}
+#grade{font:bold 42px/1.3 "Segoe UI",sans-serif;color:#144f40;font-variant-numeric:tabular-nums}
+#grade i{font-size:21px;color:var(--muted);font-style:normal;font-weight:500}.count .tag{border-radius:6px;padding:6px 11px;background:#dbefe3;color:#17533e;font-weight:bold}
+.count .tag.plan{background:#ffefd7;color:#8b490f}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);padding-block:13px;border-block:1px solid var(--line);margin:16px 0}
+.totals>div+div{border-left:1px solid var(--line);padding-left:17px}
+.totals b{font:600 23px/1.2 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+#table .part{margin:15px 0 0}
+.track{height:10px;display:flex;overflow:hidden;border-radius:4px;background:#dde4d9;margin:6px 0}
+.track span{display:block}.match{background:#2c806a}.params{background:#df9848}.wrong{background:#bf5269}.missing{background:#8d9895}
+.legend{font-size:12px;color:var(--muted);margin-top:14px;gap:14px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
+#explain{border-left:3px solid #bd8862;padding:10px 13px;background:#f7f1e3;color:#74431c;border-radius:3px;margin-top:17px;line-height:1.8}
+#help{margin-top:14px}#help h2{font-size:17px}#help p{line-height:1.8;color:#38564c;margin-top:7px}
+code{font:14px Consolas,monospace}
+footer{font-size:12px;margin:15px 0 24px;color:var(--muted)}
+@media(max-width:890px){.grid{grid-template-columns:1fr}.scope{display:none}.panel{padding:15px}.sigil{width:47px;flex-basis:47px}header .wrap{min-height:92px;gap:12px}.name b{font-size:11px}.hint{padding:10px 14px}.hint p{flex-basis:100%}.hint{gap:4px}#presets{gap:5px}button{padding:6px 9px}.legend{gap:8px}.count{gap:7px}#grade{font-size:33px}#grade i{font-size:17px}.totals>div+div{padding-left:10px}#order li{padding:7px 9px;gap:7px}#order .item b{font-size:14px}#order button{padding:5px 7px}.row{gap:6px}#options button{padding:5px 7px}}
+</style></head>
+<body><header><div class="wrap"><!--SIGIL--><div class="name"><b>ARK ARCHITECT &nbsp; / &nbsp; ROSE PALACE</b><h1>绯蔷宫 · 完工菜单推演</h1></div><div class="scope">石廊与花庭两锤　/　1,560 ＋ 588 件<br>固定第二锤，只改变第一锤的选项和顺序</div></div></header>
+<main class="wrap"><section class="hint"><b>先看游戏里有哪些选项</b><p>这版绯蔷宫实测只选了 Template Skins。其余组合是离线推算，前提是游戏菜单能单选对应系列。此页不读写游戏和账号。</p></section>
+<nav id="presets"></nav>
+<div class="grid"><section class="panel">
+<div class="rule"><div class="row"><h2>第一锤 · 施工时套皮肤</h2><div class="group" id="toggle"><button id="on">中段开</button><button id="off">全程关</button></div></div><small id="batches"></small></div>
+<div class="row"><h2>完工菜单顺序</h2><button id="reset">还原实测</button></div>
+<small>点击加入选中区。游戏从上往下逐个判断，采用第一个能套用的候选项。</small>
+<div id="options"></div><ol id="order"></ol>
+<small id="resolve"></small></section>
+<section class="panel" aria-live="polite"><div class="count"><div><span id="label"></span><span id="grade"></span></div><span class="tag" id="tag"></span></div>
+<div class="totals"><div><small>缺变体</small><b id="params"></b></div><div><small>系列不符</small><b id="wrong"></b></div><div><small>未套皮肤</small><b id="missing"></b></div></div>
+<h3>第一锤各系列</h3><div id="table"></div>
+<div class="group legend"><span><i class="match"></i>吻合</span><span><i class="params"></i>缺变体</span><span><i class="wrong"></i>错系列</span><span><i class="missing"></i>未套皮肤</span></div>
+<div id="explain"></div></section></div>
+<section class="panel" id="help"><h2>第二锤仍按六批备料</h2><p>第二锤实测恢复 380 件花园外观，另有 201 件温室和金属屋面保持原貌。上方统计只以有皮肤的 1,947 件为分母，计入第二锤的 7 件缺变体。四根檐柱（#1517、#1519、#1632、#1634）指定 Metal Pillar，<code>VRT^42</code>。三盏吊灯（#1682、#1683、#1684）指定 Crystal Court Chandelier，<code>VRT^1</code>。</p>
+<p>如果只看到模板选项，按「先读我」中实测的两锤九批料施工。不要为追求较高的预测数字，让一整面窗墙套错系列。需要所有变体自动还原时，使用另外的五锤包。</p></section>
+<footer><span>根据本机 ARK DevKit 5.8.3 的施工顺序、菜单和蓝图适用结果计算</span><span>325 种有效顺序 × 2 组开关设置</span></footer></main>
+<script>
+'use strict';
+const D=/*MENU*/null;
+const el=id=>document.getElementById(id),fmt=n=>n.toLocaleString('zh-CN');
+function make(p,t,txt,cls){
+ const e=document.createElement(t);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;p.append(e);return e
+}
+const A=48115,B=48117,G=48119,C=48121,T='template';
+const info={
+ [T]:['模板皮肤','Template Skins'],[A]:['基础建筑','Deluxe Set'],[B]:['外墙装饰','Deluxe Ornamental & Exterior Set'],
+ [C]:['家具灯具','Crafting'],[G]:['花园','Garden']
+};
+const sets=[['本机实测',true,[T]],['全关后只选模板',false,[T]],['外墙优先',false,[B,A,C]],['基础优先',false,[A,B,C]],['外墙、模板、家具',false,[B,T,C]]];
+const word={match:'吻合',wrong:'错系列',missing:'未套皮肤',params:'缺变体'};
+let on=true,order=[T];
+function preset(which){on=sets[which][1];order=[...sets[which][2]];render()}
+const presets=sets.map(([text],j)=>{const b=make(el('presets'),'button',text);b.onclick=()=>preset(j);return b});
+const add=[T,B,A,C,G].map(k=>{const b=make(el('options'),'button','＋'+info[k][0]);b.onclick=()=>{if(!order.includes(k))order.push(k);render()};return [b,k]});
+el('reset').onclick=()=>preset(0);
+el('on').onclick=()=>{on=true;render()};el('off').onclick=()=>{on=false;render()};
+function render(){
+ const key=Number(on)+'/'+order.join(','),[errors,sl,counts]=D.panels[key];
+ const real=key==='1/template';
+ el('on').setAttribute('aria-pressed',on);el('off').setAttribute('aria-pressed',!on);
+ el('batches').textContent=on?'01A 关 850 件 → 01B 开 530 件 → 01C 关 180 件。中间这批已套过皮肤，完工时会跳过。':'保持原供料顺序，三批都关闭施工套皮肤。1,560 件都交给完工菜单。';
+ presets.forEach((b,i)=>b.setAttribute('aria-pressed',sets[i][1]===on&&sets[i][2].join()===order.join()));
+ add.forEach(([b,k])=>b.disabled=order.includes(k));
+ const list=el('order');list.replaceChildren();
+ order.forEach((k,j)=>{
+   const li=make(list,'li');make(li,'span',String(j+1).padStart(2,'0'),'idx');
+   const div=make(li,'div',undefined,'item');make(div,'b',info[k][0]+(k===T?'':' · '+k));make(div,'small',info[k][1]);
+   const actions=make(li,'div',undefined,'group');
+   [['↑','上移',-1],['↓','下移',1],['×','移除',0]].forEach(([title,label,delta])=>{
+     const b=make(actions,'button',title);b.setAttribute('aria-label',label+info[k][0]);
+     b.disabled=delta?(j+delta<0||j+delta>=order.length):order.length===1;
+     b.onclick=()=>{if(delta)[order[j],order[j+delta]]=[order[j+delta],order[j]];else order.splice(j,1);render()};
+   })
+ });
+ const pick=sl[order.indexOf(T)];
+ el('resolve').textContent=!order.includes(T)?'按手动选择的系列依次尝试，未选择模板项。':
+  pick?'本次顺序中，模板皮肤候选会解析成「'+info[pick][0]+'」'+pick+'。后续构件复用这一结果。':'前面的选项已经处理了可用目标，模板项未解析出系列。';
+ el('grade').textContent=fmt(1560-errors+D.after);make(el('grade'),'i',' / 1,947');
+ el('label').textContent=real?'实测完整还原':'预计系列和参数吻合';
+ el('tag').textContent=real?'DevKit 实测':'推演 · 未实测';el('tag').classList.toggle('plan',!real);
+ const sums={match:D.after,params:7,wrong:0,missing:0};
+ const table=el('table');table.replaceChildren();
+ for(const k of [A,B,C]){
+   const c={match:0,params:0,wrong:0,missing:0};let total=0;
+   for(const [pack,kind,count]of counts)if(pack===k){c[kind]+=count;sums[kind]+=count;total+=count}
+   const part=make(table,'div',undefined,'part'),top=make(part,'div',undefined,'line');
+   make(top,'b',info[k][0]+' · '+k);make(top,'span',fmt(c.match)+' / '+fmt(total));
+   const bar=make(part,'div',undefined,'track');const notes=[];
+   for(const [kind,v]of Object.entries(c))if(v){
+     make(bar,'span',undefined,kind).style.width=(100*v/total)+'%';
+     if(kind!=='match')notes.push(word[kind]+' '+fmt(v)+' 件');
+   }
+   if(notes.length)make(part,'small',notes.join(' · '));
+ }
+ for(const k of ['params','wrong','missing'])el(k).textContent=fmt(sums[k]);
+ let msg='';
+ if(real)msg='原版完工菜单恢复了 1,030 件主楼构件和 380 件花园构件。仍有 537 件缺变体，系列都正确。';
+ else if(!errors)msg='在这些候选确实可用的前提下，模型预测第一锤 1,560 件的系列和变体全部匹配。第二锤仍有 7 件要补选。这个数字未经游戏验证。';
+ else if(counts.some(([k,y,n])=>k===B&&y==='wrong'&&n===449))msg='外墙系列没有先拿到石墙。更靠前的候选也接受墙壁，因此 449 面外墙都被分给了别的系列。试试把外墙装饰移到最前面。';
+ else if(on)msg='中间一批 530 件已经套上皮肤，完工菜单会跳过它们。调整候选顺序不能补回这一批的变体。';
+ else if(sums.missing)msg='仍有建筑找不到适用系列。请核对所选候选是否覆盖基础建筑、外墙和家具。';
+ else msg='同一建筑类能接受多个系列，优先级由选中区的次序决定。错误系列即使有正确的变体值，也不能还原设计。';
+ el('explain').textContent=msg;
+}
+render();
+</script></body></html>
