@@ -31,12 +31,26 @@ export function facing(p,n,idx,first=0,end=idx.length){
 // cooked sets supply only one leaf. Never duplicate an already full-width
 // assembly, and never add the reflected leaf to the hammer entry list.
 export function drawParts(cat,a){
- if(a.tag!=='Door_Double'||a.parts.length!==1||cat.sets[a.s]?.plugin!=='DollhouseDeluxe')return a.parts
+ const set=cat.sets[a.s]
+ if(set?.plugin!=='DollhouseDeluxe')return a.parts
+ const verified=cat.schema===2&&Number(set.id)===1375642&&String(set.version)==='9404233'
+ if(verified&&a.tag==='DecorBox_Small'&&[48119,48121].includes(Number(set.cid))){
+  // Schema 2 baked the box shell's local Z scale into the skin mount.
+  // At -90 degrees of pitch that is row X, including its translation.
+  // In PIE the skin root is independent of the hidden box mesh.
+  const shellZ=1.0244791850140318
+  return a.parts.map(([k,m,slots])=>[k,m.map((v,i)=>i<4?v/shellZ:v),slots])
+ }
+ if(a.tag!=='Door_Double'||a.parts.length!==1)return a.parts
  const [key,p,mat]=a.parts[0],b=cat.models[key].bounds
  const y=(b[0]+b[3])*p[4]/2+(b[1]+b[4])*p[5]/2+(b[2]+b[5])*p[6]/2+p[7]
  const radius=(Math.abs(p[4])*(b[3]-b[0])+Math.abs(p[5])*(b[4]-b[1])+Math.abs(p[6])*(b[5]-b[2]))/2
  if(radius<36||radius>66||Math.abs(Math.abs(y)-radius)>13)return a.parts
- return [...a.parts,[key,p.map((v,i)=>i>=4&&i<=7?-v:v),mat]]
+ // This variant puts both pivots on the centre line of the closed frame.
+ // Mirroring the catalog offset instead leaves the handles at the edges.
+ const center=verified&&Number(set.cid)===48115&&a.n===20&&cat.models[key].name==='DoorDouble6'
+ const leaf=center?p.map((v,i)=>i===7?0:v):p
+ return [[key,leaf,mat],[key,leaf.map((v,i)=>i>=4&&i<=7?-v:v),mat]]
 }
 export function geometry(cat,a,get,flip=false){
  const geo=new T.BufferGeometry()
@@ -125,6 +139,7 @@ export class Appearances{
   return a?alias(a):e.structure
  }
  item(path){return this.lib.looks[Number(path.slice(6))]}
+ renderedParts(path){return drawParts(this.lib.cat,this.item(path))}
  slots(path){
   const a=this.item(path),cat=this.lib.cat
   return a.parts.flatMap(([id,,keys])=>[...new Set(cat.models[id].groups.map(g=>keys[g[2]]))].map(key=>({

@@ -19,7 +19,9 @@ export async function share(api,{view,project,skins}){
   if(p.startsWith('@skin/')){
    const a=skins.item(p),lib=skins.lib.cat
    if(!cat.looks[a.id]){
-    cat.looks[a.id]={s:a.s,parts:a.parts}
+    // The minimal viewer intentionally has no full mod registry. Bake the
+    // same local matrices and any second door leaf used in the live viewport.
+    cat.looks[a.id]={s:a.s,parts:skins.renderedParts(p)}
     cat.sets[a.s]={opacity:lib.sets[a.s].opacity}
     for(const [key,,slots]of a.parts){
      files.add('skin-m-'+key)
