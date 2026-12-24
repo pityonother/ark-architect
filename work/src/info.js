@@ -30,7 +30,9 @@ export function inspector(ui,view,entries,i,report,support){
   const mapped=slots.filter(x=>x.d.kind!=='plain').length
   const body=slots.map(({mesh,d,min})=>'<section><em>'+esc(mesh)+'</em><code>'+esc(d.name)+'</code>'+
    kv('外观来源',d.kind==='plain'?'简化材质':d.map?'本机贴图':d.lit?'发光贴图':'本机材质参数')+
-   kv('粗糙度 / 金属度',d.orm?'分区贴图':d.rough+' / '+d.metal)+(min==null?kv('不透明度',d.alpha):kv('最小不透明度',Number(min.toFixed(4))))+'</section>').join('')
+   kv('粗糙度 / 金属度',d.orm?'分区贴图':(d.roughMap?'贴图':d.rough)+' / '+(d.metalMap?'贴图':d.metal))+
+   (d.norm||d.ao?kv('表面细节',[d.norm&&'法线',d.ao&&'环境遮蔽'].filter(Boolean).join(' · ')):'')+
+   (min==null?kv('不透明度',d.alpha):kv('最小不透明度',Number(min.toFixed(4))))+'</section>').join('')
   const mat='<details id="materialSource" class="proof"><summary>皮肤材质与贴图 · '+mapped+' / '+slots.length+'</summary>'+body+
    note('显示静态预览参数。分层材质、反光和透明度为近似效果。放置条件仍按底层构件检查。')+'</details>'
   return block('放置条件',summary+connection+messages+list+mat)

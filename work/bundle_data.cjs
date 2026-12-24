@@ -15,5 +15,21 @@ module.exports=function prepare(){
  data.examples.push(json('snap/showcase.json'))
  if(fs.existsSync('src/showcase.jpg'))data.poster='data:image/jpeg;base64,'+fs.readFileSync('src/showcase.jpg').toString('base64')
  const skins=require('./skins/pack.cjs')(data,fs.existsSync('mesh/meshes.bin')?fs.readFileSync('mesh/meshes.bin'):Buffer.alloc(0))
+ // Append after the skin meshes so existing ranges and class ordering stay stable.
+ const extra='output/ocean-platform.json'
+ if(fs.existsSync(extra)){
+  const {schema,key,model,binary,definitions,maps}=json(extra)
+  if(schema!==1||key!=='/Game/Genesis/Structures/OceanPlatform/OceanPlatform_Wood/OceanPlatfom_Metal_BP.OceanPlatfom_Metal_BP_C')throw Error('Unexpected ocean platform resource')
+  if(!Object.hasOwn(data.meshes,key)){
+   const raw=Buffer.from(binary,'base64')
+   const end=(model.uv1Offset??model.normalOffset)+4*model.vertices
+   if(model.offset!==0||raw.length!==end||model.uvOffset!==12*model.vertices+4*model.indices||model.normalOffset!==model.uvOffset+4*model.vertices)throw Error('Invalid ocean platform geometry')
+   for(const k of ['offset','normalOffset','uvOffset','uv1Offset'])if(model[k]!=null)model[k]+=skins.bin.length
+   data.meshes[key]=model
+   skins.bin=Buffer.concat([skins.bin,raw])
+   for(const [k,v] of Object.entries(definitions))data.materials.definitions[k]??=v
+   Object.assign(data.materials.maps,maps)
+  }
+ }
  return {data,skins}
 }

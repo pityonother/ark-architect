@@ -121,7 +121,7 @@ try{
  for(const w of wk.items){
   work(String(w.id),w.title,w.by,w.mode,w.photo?'wk-cover-'+w.photo:null,w.listed)
   for(const [i,f]of w.files.entries())entry(String(w.id),i,'wk-original-'+f.hash,f.n,
-   f.native?'group-photo-'+f.native:f.model?'wk-model-'+f.hash:null)
+   !f.model?null:f.native?'group-photo-'+f.native:'wk-model-'+f.hash)
  }
  Object.assign(metrics,{works:wk.items.length,templates:wk.totals.distinct,parts:wk.totals.parts})
  const thumbs=process.env.ARK_THUMB_DIR

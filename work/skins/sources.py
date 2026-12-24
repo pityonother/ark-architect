@@ -6,6 +6,13 @@ BASE=ROOT/'output/skins'
 CACHE=Path(os.environ.get('ASA_STUDIO_CACHE',BASE/'index'))
 KIT=Path(os.environ.get('ASA_DEVKIT','C:/ADK101'))
 BOXES=('DecorBox_Small','DecorBox_Medium','DecorBox_Large')
+# Fetch authored surface maps by their material pin, not by guessing siblings
+# of an albedo. In particular Elven uses "Metalic" and "Ambient O".
+SURFACE_PINS=frozenset(('normal normals normalmap normaltexture uv0normal n '
+    'ao aomap aotexture ambientocclusion ambientocclusionmap ambiento occlusion '
+    'roughness roughnessmap roughnesstexture r metallic metallictexture metallicmap metalic '
+    'metalnessmap orm ormmap occlusionroughnessmetallic roughnessmetalic metallicroughness '
+    '法线 法线贴图 粗糙度 金属度').split())
 def read(p):
     return json.loads(Path(p).read_bytes())
 def put(p,data):
@@ -117,7 +124,8 @@ class Cache:
                 parents.add(ref(t.get('parent')))
                 for x in t.get('textures')or[]:
                     k=x.get('ParameterInfo',{}).get('Name','')
-                    if not re.search('normal|(_n|_orm|_rma)$|ao( |$)|rough|height|colori[zs]|occlusion|metallic|specular|bump|mask|_m$',k,re.I):
+                    if (re.sub(r'[\W_]','',k.casefold()) in SURFACE_PINS or
+                            not re.search('normal|(_n|_orm|_rma)$|ao( |$)|rough|height|colori[zs]|occlusion|metallic|specular|bump|mask|_m$',k,re.I)):
                         tex.add(ref(x.get('ParameterValue')))
                 for k in ('referenced','fallback'):
                     for q in t.get(k)or[]:

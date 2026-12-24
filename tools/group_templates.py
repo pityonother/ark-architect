@@ -2,8 +2,10 @@
 
 python -B tools/group_templates.py Downloads.zip
 python -B tools/group_templates.py --refresh-covers --exe "path/to/updated/ARK Architect.exe"
+python -B tools/group_templates.py --restore-skins --exe "path/to/updated/ARK Architect.exe"
 python -B tools/desktop_build.py --reuse-host --install
 python -B tools/group_templates.py --verify
+python -B tools/group_templates.py --verify-restored
 
 The original ZIP remains unchanged. Only the selected collection is processed.
 """
@@ -28,6 +30,7 @@ from local_data import ROOT, WORK, STORE, digest
 from verify_desktop import library_of, verify as verify_pack
 
 BASE = STORE / "collections" / "changqing"
+RESTORED = BASE.with_name("changqing-restored")
 LIVE = ROOT / "outputs/ARK-Architect-V2/ARK Architect.exe"
 DETAIL = ROOT / "outputs/方舟工坊实测/长情群分享"
 sys.path.insert(0, str(WORK / "desktop"))
@@ -225,22 +228,22 @@ def render(dest, manifest, exe, covers=None):
             item["image"] = digest(target)
 
 
-def refresh_covers(exe):
+def refresh_covers(exe, base=BASE):
     """Publish a complete set of previews without editing the author's files."""
-    index = BASE / "index.json"
+    index = base / "index.json"
     original = digest(index)
     manifest = json.loads(index.read_bytes())
     for row in manifest["items"]:
         key = row["native"]
-        if not re.fullmatch("[0-9a-f]{64}", key) or digest(BASE / (key + ".template")) != key:
+        if not re.fullmatch("[0-9a-f]{64}", key) or digest(base / (key + ".template")) != key:
             raise ValueError("模板原件校验失败")
-        if digest(BASE / (key + ".json")) != row["hash"]:
+        if digest(base / (key + ".json")) != row["hash"]:
             raise ValueError("模板解码记录校验失败")
-    store = BASE / "covers"
+    store = base / "covers"
     store.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=store) as tmp:
         temp = Path(tmp)
-        render(BASE, manifest, exe, temp)
+        render(base, manifest, exe, temp)
         keys = {}
         for row in manifest["items"]:
             h = row["image"]
@@ -310,6 +313,61 @@ def write_guide(lib, items):
         "",
     ]
     (DETAIL / "示例库核对.md").write_text("\n".join(lines), encoding="utf-8")
+
+
+def verify_restored(exe):
+    """Exercise the two copies, their source links and native downloads in isolation."""
+    index = RESTORED / "index.json"
+    copies = json.loads(index.read_bytes())
+    assert copies["source"] == digest(BASE / "index.json")
+    assert {i["from"]["base"] for i in copies["items"]} == {"++1", "哨塔"}
+    covers = RESTORED / "covers" / "index.json"
+    photos = json.loads(covers.read_bytes()) if covers.exists() else {}
+    has_covers = photos.get("source") == digest(index)
+    with (
+        tempdir() as root,
+        sync_playwright() as pw,
+        editor(pw, root, "--empty", exe=exe) as (_, page, issues),
+    ):
+        page.set_viewport_size({"width": 1650, "height": 1130})
+        for row in copies["items"]:
+            h, source = row["native"], row["from"]
+            print("Verify restored", row["title"], flush=True)
+            page.locator("#samples").click()
+            page.locator('#wkFolders [data-kind="restored"]').click()
+            assert page.locator('#wkGrid [data-choose^="rs-"]').count() == 2
+            card = page.locator(f'#wkGrid [data-choose="rs-{h[:10]}"]')
+            card.click()
+            if has_covers:
+                wait_for(lambda: card.locator("img").evaluate("e=>e.complete&&e.naturalWidth>0"))
+                photo = page.evaluate("""async h=>{
+                    const bytes=await arkAssets.binary('group-photo-'+h)
+                    const hash=await crypto.subtle.digest('SHA-256',bytes)
+                    return [...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('')
+                }""", h)
+                assert photo == photos["images"][h]
+            assert source["note"] in page.locator("#wkInspect").inner_text()
+            original = "cq-" + source["original"][:10]
+            donor = "cq-" + source["source"][:10]
+            assert page.locator(f'#wkInspect [data-related="{donor}"]').count() == 1
+            page.locator(f'#wkInspect [data-related="{original}"]').click()
+            assert "保存原件" in page.locator("#wkRaw").inner_text()
+            assert page.locator("#wkSearch").input_value() == "#" + original
+            page.locator(f'#wkInspect [data-related="rs-{h[:10]}"]').click()
+            assert "保存副本" in page.locator("#wkRaw").inner_text()
+            assert page.locator("#wkSkins").is_checked()
+            with page.expect_download() as dl:
+                page.locator("#wkRaw").click()
+            downloaded = Path(root) / (h + ".template")
+            dl.value.save_as(downloaded)
+            assert digest(downloaded) == h == digest(RESTORED / (h + ".template"))
+            page.locator("#wkOpen").click()
+            page.locator("#wk").wait_for(state="hidden", timeout=45000)
+            assert_open(page, RESTORED, row, issues)
+            matches = page.evaluate("""()=>arkAssets.testView.rows.filter(r=>r?.p?.startsWith('@skin/')).length""")
+            assert matches == {"++1": 30, "哨塔": 133}[source["base"]], matches
+            print("Verified", row["n"], "pieces", matches, "skins", h)
+        assert not issues, issues[:3]
 
 
 def verify(exe):
@@ -391,11 +449,27 @@ def main():
     p.add_argument("source", type=Path, nargs="?")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--verify", action="store_true")
+    mode.add_argument("--verify-restored", action="store_true",
+                      help="只校验两份皮肤补全副本的下载、原件跳转和打开结果")
     mode.add_argument("--refresh-covers", action="store_true")
+    mode.add_argument("--restore-skins", action="store_true",
+                      help="按同源部件补全灯笼与哨塔，另存副本并生成两个封面")
     p.add_argument("--exe", type=Path, default=LIVE)
     args = p.parse_args()
-    if args.refresh_covers:
-        refresh_covers(args.exe.resolve())
+    if args.refresh_covers or args.restore_skins:
+        # Other private collections may not contain these four source templates.
+        titles = {i["title"] for i in json.loads((BASE / "index.json").read_bytes())["items"]}
+        restore = args.restore_skins or {"++1", "+1", "00099", "哨塔"} <= titles
+        if restore and (args.restore_skins or not (RESTORED / "index.json").exists()):
+            subprocess.run(["node", str(ROOT / "tools/restore_group_skins.mjs")],
+                           cwd=ROOT, check=True)
+        if args.refresh_covers:
+            refresh_covers(args.exe.resolve())
+        if restore:
+            refresh_covers(args.exe.resolve(), RESTORED)
+        return
+    if args.verify_restored:
+        verify_restored(args.exe.resolve())
         return
     if args.verify:
         verify(args.exe.resolve())

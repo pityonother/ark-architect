@@ -24,7 +24,7 @@ sys.path.insert(0, str(HERE.parent / "snap"))
 from catalog import Asset, metadata, i32, path_to_asset
 
 
-def expand(data, offset, kit):
+def expand(data, offset, kit, *, max_bytes=750_000_000):
     method, codec, level, exp, n, size, total = struct.unpack_from(
         ">BBBBIQQ", data, offset + 8
     )
@@ -35,7 +35,7 @@ def expand(data, offset, kit):
     if (
         method != 3
         or not 12 <= exp <= 28
-        or not 0 < size < 750_000_000
+        or not 0 < size < max_bytes
         or n != ((size - 1) >> exp) + 1
         or offset + total > len(data)
     ):
@@ -421,7 +421,7 @@ def rot_matrix(rot):
     )
 
 
-def preview_model(kit, mesh, *, paired_bounds=False):
+def preview_model(kit, mesh, *, paired_bounds=False, max_bytes=750_000_000):
     path = path_to_asset(kit / "Projects/ShooterGame/Content", mesh)
     data = path.read_bytes()
     a = Asset(data)
@@ -431,7 +431,7 @@ def preview_model(kit, mesh, *, paired_bounds=False):
     # Prefer a source description from this package over any thumbnail or duplicate.
     for p in re.finditer(bytes.fromhex("b7756362"), data):
         try:
-            payload = expand(data, p.start(), kit)
+            payload = expand(data, p.start(), kit, max_bytes=max_bytes)
             if b"Vertices\0" not in payload[:512]:
                 continue
             pts, faces, groups, norm, uv = rawmesh(payload)

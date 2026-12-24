@@ -8,11 +8,19 @@ const {hasSkin}=require('../exchange/base.js')
 const {makeCatalog,unify}=require('../tiers/convert.js')
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 
-module.exports=function appendGroup({wk,levels,store,catalog,meshes,lib}){
+module.exports=function appendGroup(options){
  const root=path.resolve(__dirname,'../../local-data/collections/changqing')
  if(!fs.existsSync(root))return
+ const source=appendCollection(options,root,'changqing')
+ const copies=root+'-restored'
+ if(fs.existsSync(path.join(copies,'index.json')))appendCollection(options,copies,'restored',source)
+}
+
+function appendCollection({wk,levels,store,catalog,meshes,lib},root,collection,source){
  const manifest=fs.readFileSync(path.join(root,'index.json'))
- const {items}=JSON.parse(manifest)
+ const {items,source:parent}=JSON.parse(manifest)
+ const restored=collection==='restored'
+ if(restored)assert.equal(parent,source,'补全版与当前原件库不符')
  const overlay=path.join(root,'covers','index.json')
  const covers=fs.existsSync(overlay)?JSON.parse(fs.readFileSync(overlay)):null
  const photos=covers?.source===sha(manifest)?covers.images:{}
@@ -28,13 +36,13 @@ module.exports=function appendGroup({wk,levels,store,catalog,meshes,lib}){
  wk.labels.pack='内置外观'
  wk.labels.modLooks='外部皮肤'
  wk.labels.plain='基础建筑'
- for(const {native,hash,image,aliases} of items){
-  const id='cq-'+native.slice(0,10)
+ for(const {native,hash,image,aliases,from} of items){
+  const id=(restored?'rs-':'cq-')+native.slice(0,10)
   if(names.has(id))throw Error('Duplicate sample ID '+id)
   names.add(id)
   const raw=read(native,'.template',native),bytes=read(native,'.json',hash)
   const photo=photos[native]
-  const preview=photo?read(photo,'.jpg',photo,path.join(root,'covers')):read(native,'.jpg',image)
+  const preview=photo?read(photo,'.jpg',photo,path.join(root,'covers')):restored?null:read(native,'.jpg',image)
   const t=parseTemplate(bytes.toString('utf8'))
   assert.deepEqual(t,JSON.parse(stringifyTemplate(parseBinary(raw))))
   const n=t.entries.length
@@ -57,27 +65,34 @@ module.exports=function appendGroup({wk,levels,store,catalog,meshes,lib}){
     pack.add(e.skin.split('/')[3])
    }else if(e.skin==='None'&&hasSkin(e))stale++
   }
-  const file={hash,native,model:true,order:1,name:t.name,creator:t.creator,n,types:types.size,
+  const file={hash,native,model:!!preview,order:1,name:t.name,creator:t.creator,n,types:types.size,
    aliases:aliases.length,indices:[0],hit,matched:stats.resolved,skins:official+external,
    materials:[...materials],pack:[...pack],providers:[...mods],official,external,stale,boxes:stats.boxes,
    missing,bse,bseMatched}
-  const work={id,title:t.name,by:t.creator||'未署名',collection:'changqing',aliases,
+  const work={id,title:t.name,by:t.creator||'未署名',collection,aliases,
    category:'other',label:external?'modLooks':official?'pack':'plain',date:'',downloads:0,likes:0,mode:'',
    mods:[],n,listed:n,sourceCount:aliases.length,failed:0,files:[file]}
+  if(restored){
+   for(const key of [from.original,from.source])
+    assert(wk.items.some(w=>w.collection==='changqing'&&w.files[0].native===key),'补全来源缺失')
+   work.from=from
+  }
   wk.items.push(work)
   store('group-native-'+native,raw)
   // A byte-identical JSON on Wikily may have a different author/thumbnail.
   // The local preview and original binary stay anchored to this source.
-  store('group-photo-'+native,preview,'image/jpeg')
+  if(preview)store('group-photo-'+native,preview,'image/jpeg')
   if(!originalKeys.has(hash)){
    originalKeys.add(hash)
    const {info,level,plan,t:base}=unify(t,index)
    levels[hash]={level,from:plan?.replaced||0,green:info.green,count:info.count,other:info.other,
     skins:t.entries.filter(hasSkin).length,left:plan?.skipped||0,digest:sha(stringifyTemplate(base))}
    store('wk-original-'+hash,z.gzipSync(bytes))
-   totals.distinct++;totals.bytes+=bytes.length;totals.structures+=n;totals.matched+=hit;totals.models++
+   totals.distinct++;totals.bytes+=bytes.length;totals.structures+=n;totals.matched+=hit
+   if(preview)totals.models++
   }
   totals.total++;totals.parts++;totals.works++
  }
- totals.group=items.length
+ totals[restored?'restored':'group']=items.length
+ return sha(manifest)
 }

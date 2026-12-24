@@ -47,7 +47,7 @@ for(const a of lib.looks){
    const d=data.materials[mats[slot]]
    assert(d,'missing material '+label)
    if(d.alpha>0)total+=len
-   for(const id of [d.map,d.lit,d.orm])if(id)pictures.add(id)
+   for(const id of [d.map,d.lit,d.orm,d.norm,d.ao,d.roughMap,d.metalMap])if(id)pictures.add(id)
   }
   assert.equal(pc,model.indices,label)
  }

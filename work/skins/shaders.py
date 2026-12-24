@@ -6,6 +6,7 @@ from PIL import Image,ImageFilter
 sys.path[:0]=[str(ROOT),str(ROOT/'materials')]
 from texture.decode import decode,_values
 from steampunk import bake as bake_steam
+from surface_maps import bind_surface, normal_pixels, surface_color
 import read as material_reader
 def decode_block(b,fmt,w,h):
     if fmt=='PF_B8G8R8A8':return Image.frombytes('RGBA',(w,h),b,'raw','BGRA')
@@ -13,9 +14,9 @@ def decode_block(b,fmt,w,h):
     if fmt=='PF_FloatRGBA':
         values=np.frombuffer(b,'<f2').reshape(h,w,4)
         return Image.fromarray(np.rint(np.clip(values,0,1)*255).astype('uint8'))
-    code={'PF_DXT1':1,'PF_DXT5':3,'PF_BC7':7,'PF_BC4':4,'PF_BC5':5}.get(fmt)
+    code={'PF_DXT1':1,'PF_DXT5':3,'PF_BC7':7,'PF_BC4':4,'PF_BC5':5,'PF_BC6H':6}.get(fmt)
     if not code:raise ValueError(fmt)
-    return Image.frombytes({4:'L',5:'RGB'}.get(code,'RGBA'),(w,h),b,'bcn',(code,'')).convert('RGBA')
+    return Image.frombytes({4:'L',5:'RGB',6:'RGB'}.get(code,'RGBA'),(w,h),b,'bcn',(code,'')).convert('RGBA')
 
 def unmorton(x,y):
     return sum(((x>>i)&1)<<(2*i)|((y>>i)&1)<<(2*i+1)for i in range(14))
@@ -58,17 +59,21 @@ class ShaderCache:
         self.direct=read(ROOT/'materials/library.json')['definitions']
         self.debug={};self.atlas={}
     @functools.cache
-    def image(self,path):
+    def image(self,path,role='color'):
         if not path:return None
         try:
             isKit=path.startswith('/Game/')
             src=self.s.path('texture',path)
             if not isKit and not src.exists():return None
+            if isKit and ('..' in path or '\\' in path):raise ValueError('invalid texture')
             dst=self.s.path('maps2',path).with_suffix('.webp')
             petals=(path=='/Trees/vegetation/arbrefleuri/rose/AS30_Flower03Back_dif_su'
                     and self.s.ver.get('Trees')=='9404131')
             if petals:
-                dst=dst.with_name(hashlib.sha256((dst.stem+'-petal1').encode()).hexdigest()[:26]+'.webp')
+                dst=dst.with_name(hashlib.sha256((dst.stem+'-petal2').encode()).hexdigest()[:26]+'.webp')
+            raw=role!='color'
+            if raw:
+                dst=dst.with_name(hashlib.sha256((dst.stem+'-surface1-'+role).encode()).hexdigest()[:26]+'.webp')
             large=isKit and '_UDIM' in path.upper()
             if large:
                 a=material_reader.asset(path)
@@ -89,12 +94,19 @@ class ShaderCache:
                     diff=np.linalg.norm(rgb-bg,axis=2)
                     mask=Image.fromarray(np.clip((diff-9)*14,0,255).astype('uint8'))
                     img.putalpha(mask.filter(ImageFilter.GaussianBlur(2.0)))
-                if large:img=img.convert('RGB')
-                img.thumbnail((1024,1024) if large else (384,384),Image.Resampling.LANCZOS)
+                if large or raw:img=img.convert('RGB')
+                limit=1024 if large else 512 if raw or petals else 384
+                img.thumbnail((limit,limit),Image.Resampling.LANCZOS)
+                if role=='normal':
+                    img=normal_pixels(img)
+                elif role=='kit-layered':
+                    img=Image.merge('RGB',img.split()[::-1])
+                elif role=='scalar':
+                    img=img.getchannel('R').convert('RGB')
                 if img.mode=='RGBA' and img.getextrema()[3]==(255,255):img=img.convert('RGB')
                 tmp=dst.with_suffix('.part')
                 dst.parent.mkdir(exist_ok=True)
-                img.save(tmp,format='WEBP',quality=87,method=2,exact=True)
+                img.save(tmp,format='WEBP',quality=87,method=2,exact=True,lossless=raw)
                 tmp.replace(dst)
             self.registry[dst.stem]=path
             return dst.stem
@@ -120,6 +132,32 @@ class ShaderCache:
         a=self.s.get('material',path)
         d,blend,refs=self.params(ref(a.get('parent')),depth+1) if a.get('parent')and not ref(a.get('parent')).startswith('/Game/') else ({},'',[])
         d=dict(d)
+        # Imported defaults can include values from *inactive* graph branches.
+        # Only inherit verified inputs and let instance/component overrides win.
+        defaults=a.get('defaults') or {}
+        allowed={
+            '/ArkitectsParadise/Materials/Flat/M_Glass':('glasscolor','metallic','roughness','opacitymin'),
+            '/ArkitectsParadise/Materials/Flat/M_Chrome':('basecolor','roughness'),
+            '/OrientalSanctum/Materials/GoldMat_Main':('metallic','roughness'),
+            '/DollhouseDeluxe/Materials/MM_BaseMat':('uvtiling',),
+            '/Skins_ModernPlaster/_Material/Black_Metal_PBS_Flora':('color','metallic','roughness'),
+            '/Skins_ModernPlaster/_Material/Black_Metal_PBS_Matte_Flora':('color','metallic','roughness'),
+            '/Skins_ModernPlaster/_Material/Glass/M_Reg_Glass_Flora':('glasscolor','opacity','roughness'),
+            '/Skins_ModernPlaster/Skin_Parent/_Material/M_Master_MU':('basecolor',),
+        }.get(path,())
+        if path=='/ArkitectsParadise/Materials/Flat/M_Chrome':
+            d.setdefault('metallic',1)
+        if path=='/ArkitectsParadise/Materials/Flat/M_Glass':
+            d['flatglass']=True
+        for family in ('Scalar','Vector'):
+            for k,v in defaults.get(family,{}).items():
+                if normkey(k) in allowed:
+                    d.setdefault(normkey(k),signal(v))
+        if path.startswith('/DollhouseDeluxe/'):
+            for k,v in defaults.get('StaticSwitch',{}).items():
+                if isinstance(v,bool):d.setdefault('switch'+normkey(k),v)
+            for k,v in (a.get('switches') or {}).items():
+                if isinstance(v,bool):d['switch'+normkey(k)]=v
         for family in ['color','scalars','textures']:
             for r in a.get(family)or[]:
                 k=normkey(r.get('ParameterInfo',{}).get('Name',''))
@@ -144,7 +182,7 @@ class ShaderCache:
             for e in over.get(k,[]):
                 d[normkey(str(e.get('Key','')))]=signal(e.get('Value'))
         name=path.split('/')[-1]
-        tx=[v for k,v in d.items() if isinstance(v,str) and v.startswith('/') and
+        tx=[v for k,v in d.items() if k not in SURFACE_PINS and isinstance(v,str) and v.startswith('/') and
              not re.search('normal|rough|[cm]ask|[om]rm|occlu|metal|colori[sz]|emiss|bump|spec|height|ao|detail|layered|ccot|wear|rust|swatch|surface|materialmap|gradient|noise|normal|dentanr|packed|opacity',k)]
         albedo=first(d,'diffuse basecolortexture albedomap basecolor basemap basecolormap albedo diffusemap texture colormap colortexture basecolourtexture icontexture icon albedomap0')
         def iscolor(p):
@@ -157,7 +195,7 @@ class ShaderCache:
             try:layered=bake_steam(self,d)
             except (KeyError,OSError,ValueError,TypeError)as err:self.misses[path]='layered '+str(err)[:95]
         al=layered[0] if layered else next((tex for v in candidates if iscolor(v)and (tex:=self.image(v))),None)
-        tint=next((d[k] for k in 'basecolorfactor albedocolor basecolor colortint basecolortint tint multiplycolor color basecolour albedo tintcolor basecoloroverride maincolor color0'.split() if isinstance(d.get(k),list)),None)
+        tint=next((d[k] for k in 'basecolorfactor albedocolor basecolor glasscolor colortint basecolortint tint multiplycolor color basecolour albedo tintcolor basecoloroverride maincolor color0'.split() if isinstance(d.get(k),list)),None)
         glow=next((d[k] for k in 'emissivefactor emissivecolor emissivecolorandintensity emissivemult emissioncolor emissivetint lightcolor emissive glowcolor'.split() if isinstance(d.get(k),list)and max(d[k])>.001),None)
         lit=first(d,'emissivetexture emissivemap emission emissive')
         # UE materials keep maps for disabled switches. A default TekBits
@@ -177,7 +215,8 @@ class ShaderCache:
         else:quality='plain'
         mat=dict(name=name or 'Default',kind=quality,map=al,color=tint,emissive=glow,lit=et,metal=param('metallic metalness metallicfactor',.68 if metal else .04),
                  rough=param('roughnessfactor roughness',.16 if glass else .42 if metal else .72),mask=cut,
-                 alpha=0 if hidden else param('opacity opacityvalue',.32 if glass else .66 if blend in ('BLEND_Translucent','BLEND_Additive')else 1))
+                 alpha=0 if hidden else param('opacity opacityvalue opacitymin' if d.get('flatglass') else 'opacity opacityvalue',
+                                              .32 if glass else .66 if blend in ('BLEND_Translucent','BLEND_Additive')else 1))
         if layered:
             mat.update(orm=layered[1],metal=1,rough=1,color=None,emissive=None,lit=None)
         if path.startswith('/Skins_ModernPlaster/'):
@@ -208,6 +247,9 @@ class ShaderCache:
                 intensity=d.get('color0redintensity',1)
                 if isinstance(intensity,(int,float)) and 0<intensity<=4:
                     mat['color']=[round(v*intensity,5) for v in mat['color']]
+        surface_color(mat,path,d)
+        if not layered and not hidden:
+            bind_surface(self,mat,path,d)
         if al in self.atlas:
             mat['xy']=self.atlas[al]
             # Color0 tints one paint region, not the entire Frontier atlas.

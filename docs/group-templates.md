@@ -10,6 +10,41 @@
 
 如果模板记录了通用皮肤路径，工坊仅在模组、系列能唯一定位，且宿主类型匹配时显示皮肤。移除皮肤后残留的字符串照原样保存，不计入有皮肤的构件。不同模组的变体编号和预览限制见[皮肤参数说明](skin-parameters.md)。
 
+## 补全版与原件
+
+在「示例库」左侧选「皮肤补全」。卡片可返回作者原件，也可查看提供外观的模板。勾选保留皮肤后打开副本，选择具体构件，展开「皮肤材质与贴图」可检查法线、遮蔽、金属度、粗糙度和不透明度。改动只作用于当前编辑的工程。
+
+| 副本 | 补全依据 | 保留内容 |
+| --- | --- | --- |
+| 灯笼廊桥的三段灯架 | 将 `+1` 旋转 180°，分别平移至三个灯架区间。对应的 24 盏泰克灯沿用系列 115、变体 3 和 1.5 倍缩放 | 保留 `++1` 原有 6 件皮肤和全部 64 件构件。文件只含顶部灯架 |
+| 哨塔 | 将独立塔对到 `00099` 的中央塔，逐件检查类别、位置、旋转、翻转和建筑变体。183 件全部对应 | 133 件复制皮肤字段，其余 50 件保持基础外观 |
+
+两份副本在 `local-data/collections/changqing-restored`，独立的模板锤文件和对位明细在 `outputs/方舟工坊实测/长情群分享/皮肤补全`。脚本遇到重复候选、已带外观的目标、来源文件变化或回读失败会停止。此写入器只覆盖已核对的原始格式，游戏内的自动施工和服务器皮肤应用仍需单独测试。
+
+风车参考配色根据视频的明暗关系选择 DevKit 染料。它单独输出到同级的「原片参考配色」目录，不写入两个补全卡片。原件未记录这些染料。
+
+### 复现预览
+
+以下命令使用已经建立的本机资源库、DevKit、原始模板和本机核对记录。海洋平台脚本只生成展示网格与材质，不修改放置规则。重建工坊前，可按需运行下列命令。
+
+```powershell
+python -B work/mesh/ocean_platform.py
+python -B tools/group_templates.py --restore-skins
+node tools/windmill_reference.mjs
+python -B tools/desktop_build.py --reuse-host --install
+python -B tools/group_templates.py --verify-restored
+```
+
+常规复拍使用 `work/output/video-check/workshop` 中的旧截图和两份相机记录。原片机位依据视频估计，未取得作者相机参数。对照页还需要本机的 `work/output/video-check/surface-cues.json`，其中保存时间点、观察记录和匹配状态。截图只记录工坊画面，原片按需通过 B 站播放器打开。
+
+```powershell
+$exe = "outputs/ARK-Architect-V2/ARK Architect.exe"
+$wind = "outputs/方舟工坊实测/长情群分享/原片参考配色/风车木屋-参考配色.template"
+python -B tools/review_surfaces.py --exe $exe --dest work/output/mat-pass/verified --windmill $wind
+python -B tools/review_surfaces.py --exe $exe --dest work/output/mat-pass/verifiedViews --windmill $wind --framing-only
+python -B tools/group_surfaces.py verified verifiedViews
+```
+
 ## 本机数据与重建
 
 原件、用于编辑的 JSON 和预览 JPEG 保存在 `local-data/collections/changqing`。每个原件按 SHA-256 命名，重复内容只显示一个卡片，原文件名均记在 `index.json`。打包时校验这三份文件的摘要，并将从原件解码的完整记录与 JSON 对照。构建脚本会合并本机合集与 Wikily 索引，不改动 Wikily 来源。缺少合集目录时按原流程构建。

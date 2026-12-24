@@ -4,7 +4,7 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {worldMatrix} from '../src/view.js'
 import {environment} from '../src/surface.js'
 import {Library} from './library.js'
-import {SkinEffects} from './effects.js'
+import {SkinEffects,configureFlowerMask} from './effects.js'
 import {hasSkin} from '../exchange/base.js'
 import {palette} from '../paint/paint.js'
 const skinDyes=typeof __ARK_SKIN_DYES__==='undefined'?{}:__ARK_SKIN_DYES__
@@ -158,6 +158,23 @@ export function effectKey({bse,opacity}){
  if(!xf&&opacity==null)return ''
  return '~'+(xf?[bse.scale,...bse.rotation,...bse.flip].join(','):'')+'~'+(opacity??'')
 }
+// Data maps stay linear. A shared ORM uses only one request and one sampler
+// image, even when the material reads all three channels.
+export function surfaceMaps(assets,mat,d){
+ if(d.norm){
+  mat.normalMap=assets.texture(d.norm,d.normXY,true,d.normTile)
+  const strength=d.normStrength??1
+  mat.normalScale.set(strength,-strength)
+ }
+ const orm=d.orm&&assets.texture(d.orm,d.surfaceXY||d.xy,true,d.surfaceTile)
+ if(orm)mat.metalnessMap=mat.roughnessMap=orm
+ if(d.roughMap)mat.roughnessMap=assets.texture(d.roughMap,d.surfaceXY,true)
+ if(d.metalMap)mat.metalnessMap=assets.texture(d.metalMap,d.surfaceXY,true)
+ if(d.ao){
+  mat.aoMap=d.ao===d.orm?orm:assets.texture(d.ao,d.surfaceXY,true)
+  mat.aoMapIntensity=d.aoStrength??1
+ }
+}
 export class Appearances{
  constructor(view){
   this.view=view;this.enabled=true;this.geos=new Map();this.textures=new Map();this.thumbs=new Map()
@@ -183,12 +200,13 @@ export class Appearances{
   if(direct)return direct
   return limited(this.instances??=new Map(),id,()=>{
    const [base,encoded,opacity]=id.split('~'),a=this.lib.looks[base]
-   let parts=drawParts(this.lib.cat,a)
+   let parts=drawParts(this.lib.cat,a),fxScale=1
    if(encoded){
     const [scale,x,y,z,...flip]=encoded.split(',').map(Number)
+    fxScale=scale
     parts=transformParts(parts,a,{scale,rotation:[x,y,z],flip})
    }
-   return {...a,id,baked:true,parts,opacity:opacity?Number(opacity):undefined}
+   return {...a,id,baked:true,parts,fxScale,opacity:opacity?Number(opacity):undefined}
   },256)
  }
  renderedParts(path){return drawParts(this.lib.cat,this.item(path))}
@@ -215,9 +233,9 @@ export class Appearances{
  geo(path,flipped){
   return limited(this.geos,path+(flipped?'|flip':''),()=>geometry(this.lib.cat,this.item(path),k=>globalThis.arkAssets?.decode('skin-m-'+k)??decompress(el('m-'+k).textContent),flipped),160)
  }
- texture(k,xy,raw=false){
+ texture(k,xy,raw=false,tile=1){
   if(!k)return null
-  return limited(this.textures,k+(raw?'|data':'')+(xy?'|'+xy:''),()=>{
+  return limited(this.textures,k+(raw?'|data':'')+(xy?'|'+xy:'')+'|'+tile,()=>{
    let resolve
    const ready=new Promise(r=>resolve=r)
    const finish=this.view.surfaces.track()
@@ -225,7 +243,7 @@ export class Appearances{
     finish();resolve();this.view.draw(true)
    },undefined,()=>{finish(false);this.failures++;resolve()})
    tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.flipY=false;tex.anisotropy=4
-   if(xy)tex.repeat.set(1/xy[0],1/xy[1])
+   tex.repeat.set(tile/(xy?.[0]||1),tile/(xy?.[1]||1))
    tex.colorSpace=raw?T.NoColorSpace:T.SRGBColorSpace;tex.userData.ready=ready
    return tex
   },180)
@@ -236,10 +254,10 @@ export class Appearances{
   const wire=!gallery&&this.view.wire,detail=gallery||(!wire&&!this.view.pieceColors&&this.view.surfaces.quality)
   return drawParts(cat,a).flatMap(p=>p[2].map((k,slot)=>{
    const d=cat.materials[k]
-   const mat=new T.MeshStandardMaterial({side:T.DoubleSide,metalness:detail?d.metal:0,roughness:detail?Math.max(.1,d.rough):.73,wireframe:!!wire})
+   const mat=new T.MeshStandardMaterial({side:T.DoubleSide,metalness:detail?d.metal:0,roughness:detail?d.rough:.73,wireframe:!!wire})
    if(detail){
-    mat.map=this.texture(d.map,d.xy)
-    if(d.orm)mat.metalnessMap=mat.roughnessMap=this.texture(d.orm,d.xy,true)
+    mat.map=this.texture(d.map,d.xy,false,d.albedoTile)
+    surfaceMaps(this,mat,d)
     const pane=/glass|clearwindow/i.test(d.name)
     if(d.color)mat.color.fromArray(d.color)
     else mat.color.setHex(mat.map?0xffffff:pane?0x9cdbe7:d.metal>.5?0x92a0a6:0xb1aaa0)
@@ -253,13 +271,14 @@ export class Appearances{
      mat.emissiveIntensity=gallery?1:Math.max(.01,this.view.surfaces.glow)
     }
     if(d.mask&&mat.map)mat.alphaTest=.32
+    if(d.name==='AS30_Flower03Back_dif_su_Mat1'&&d.mask&&mat.map)configureFlowerMask(mat)
     if(mat.map&&a.fx?.some(f=>f.kind==='lamp'&&a.parts[f.part]===p)){
      mat.emissive.setRGB(1,.46,.14)
      mat.emissiveMap=mat.map
      mat.userData.emit=.72
      mat.emissiveIntensity=.72*(gallery?1:this.view.surfaces.glow)
     }
-    if(pane){mat.userData.glass=true;mat.roughness=.14}
+    if(pane){mat.userData.glass=true;mat.roughness=d.rough??.14}
     mat.opacity=d.alpha===0?0:pane&&s.opacity!=null?Math.min(1,Math.max(.05,s.opacity)):d.alpha??1
     if(pane&&slot===0&&a.opacity!=null&&d.alpha!==0)mat.opacity=a.opacity
     if(pane&&/^MIC_ClearGlass/.test(d.name)&&mat.opacity>0&&mat.opacity<1){
@@ -355,7 +374,7 @@ export class Stage{
   this.bounds=bounds
   this.group.position.copy(bounds.getCenter(new T.Vector3())).negate()
   this.fit()
-  this.ready=Promise.all(m.flatMap(q=>[q.map,q.emissiveMap,q.roughnessMap].map(t=>t?.userData.ready)).concat(this.fx?.ready||[]))
+  this.ready=Promise.all(m.flatMap(q=>[q.map,q.emissiveMap,q.roughnessMap,q.normalMap,q.metalnessMap,q.aoMap].map(t=>t?.userData.ready)).concat(this.fx?.ready||[]))
   return this.ready
  }
  fit(){

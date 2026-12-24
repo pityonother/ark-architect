@@ -68,8 +68,12 @@ CUE4Parse.UE4.Assets.Exports.UObject? Load(string? key,bool cdo=false,int limit=
 void Save(string filename,object o){
     var dest=Path.Combine(root,filename);
     Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-    File.WriteAllText(dest+".part",JsonConvert.SerializeObject(o,Formatting.None));
-    File.Move(dest+".part",dest,true);
+    // Concurrent collectors may be refreshing the same versioned material.
+    var temp=dest+"."+Guid.NewGuid().ToString("N")+".part";
+    try{
+        File.WriteAllText(temp,JsonConvert.SerializeObject(o,Formatting.None));
+        File.Move(temp,dest,true);
+    }finally{File.Delete(temp);}
 }
 void Discover(){
     var records=new JArray();
@@ -162,7 +166,7 @@ void Collect(string setName){
                     FlowerMesh.Collect(p.LoadPackage(data),new VersionContainer(versionId),data.Read(),bulk.Read(),stem);
                 }
             }
-            if(File.Exists(meta)&& (kind=="material"||File.Exists(Path.Combine(root,rel+".dat")))){count++;continue;}
+            if(File.Exists(meta)&& (kind=="material"?MaterialParameters.Current(meta,spec):File.Exists(Path.Combine(root,rel+".dat")))){count++;continue;}
             if(data.Size>128*1024*1024){misses[spec]="large";continue;}
             try{
                 var obj=Load(key,false,128*1024*1024);
@@ -184,7 +188,9 @@ void Collect(string setName){
                          color=details["VectorParameterValues"],scalars=details["ScalarParameterValues"],textures=details["TextureParameterValues"],
                          referenced=record.SelectTokens("$..ReferencedTextures").FirstOrDefault(),
                          fallback=record.SelectTokens("$..ReferencedDefaultTextures").FirstOrDefault(),
-                         blend=details["BlendMode"],overrides=details["BasePropertyOverrides"]});
+                         blend=details["BlendMode"],overrides=details["BasePropertyOverrides"],
+                         parameterSchema=MaterialParameters.Schema,defaults=MaterialParameters.Defaults(record),
+                         switches=MaterialParameters.Switches(details)});
                 }else if(obj is CUE4Parse.UE4.Assets.Exports.Texture.UTexture2D tex){
                     if(record["VTData"] is JObject vt &&vt["ChunkIndexPerMip"] is JArray index && index.Count>0){
                         string bk=Path.ChangeExtension(key,".ubulk");
