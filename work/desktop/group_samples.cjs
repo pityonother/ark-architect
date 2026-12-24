@@ -1,0 +1,73 @@
+// Private, local-only samples. Keep upstream Wikily data and project examples immutable.
+const fs=require('node:fs'),path=require('node:path'),z=require('node:zlib')
+const assert=require('node:assert/strict')
+const {createHash}=require('node:crypto')
+const {parseBinary}=require('../exchange/native.js')
+const {parseTemplate,stringifyTemplate}=require('../exchange/exchange.js')
+const {hasSkin}=require('../exchange/base.js')
+const {makeCatalog,unify}=require('../tiers/convert.js')
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
+
+module.exports=function appendGroup({wk,levels,store,catalog,meshes,lib}){
+ const root=path.resolve(__dirname,'../../local-data/collections/changqing')
+ if(!fs.existsSync(root))return
+ const {items}=JSON.parse(fs.readFileSync(path.join(root,'index.json'),'utf8'))
+ const index=makeCatalog(catalog,meshes),names=new Set(wk.items.map(w=>w.id))
+ const originalKeys=new Set(wk.items.flatMap(w=>w.files.map(f=>f.hash)))
+ const read=(h,ext,digest)=>{
+  if(!/^[a-f0-9]{64}$/.test(h))throw Error('Invalid native template ID')
+  const file=fs.readFileSync(path.join(root,h+ext))
+  if(sha(file)!==digest)throw Error('Unexpected content in group library '+h+ext)
+  return file
+ }
+ const totals=wk.totals
+ wk.labels.pack='内置外观'
+ wk.labels.modLooks='外部皮肤'
+ wk.labels.plain='基础建筑'
+ for(const {native,hash,image,aliases} of items){
+  const id='cq-'+native.slice(0,10)
+  if(names.has(id))throw Error('Duplicate sample ID '+id)
+  names.add(id)
+  const raw=read(native,'.template',native),bytes=read(native,'.json',hash)
+  const preview=read(native,'.jpg',image)
+  const t=parseTemplate(bytes.toString('utf8'))
+  assert.deepEqual(t,JSON.parse(stringifyTemplate(parseBinary(raw))))
+  const n=t.entries.length
+  const stats=lib.summary(t.entries),pack=new Set(),mods=new Set()
+  const materials=new Set(),types=new Set()
+  let official=0,external=0,stale=0,hit=0
+  for(const e of t.entries){
+   types.add(e.structure)
+   if(Object.hasOwn(meshes,e.structure))hit++
+   if(catalog.classes[e.structure]?.material)materials.add(catalog.classes[e.structure].material)
+   if(e.skinId){
+    external++
+    mods.add(String(e.skinId))
+   }else if(e.skin.startsWith('/Game/Packs/')){
+    official++
+    pack.add(e.skin.split('/')[3])
+   }else if(e.skin==='None'&&hasSkin(e))stale++
+  }
+  const file={hash,native,model:true,order:1,name:t.name,creator:t.creator,n,types:types.size,
+   aliases:aliases.length,indices:[0],hit,matched:stats.resolved,skins:official+external,
+   materials:[...materials],pack:[...pack],providers:[...mods],official,external,stale,boxes:stats.boxes}
+  const work={id,title:t.name,by:t.creator||'未署名',collection:'changqing',aliases,
+   category:'other',label:external?'modLooks':official?'pack':'plain',date:'',downloads:0,likes:0,mode:'',
+   mods:[],n,listed:n,sourceCount:aliases.length,failed:0,files:[file]}
+  wk.items.push(work)
+  store('group-native-'+native,raw)
+  // A byte-identical JSON on Wikily may have a different author/thumbnail.
+  // The local preview and original binary stay anchored to this source.
+  store('group-photo-'+native,preview,'image/jpeg')
+  if(!originalKeys.has(hash)){
+   originalKeys.add(hash)
+   const {info,level,plan,t:base}=unify(t,index)
+   levels[hash]={level,from:plan?.replaced||0,green:info.green,count:info.count,other:info.other,
+    skins:t.entries.filter(hasSkin).length,left:plan?.skipped||0,digest:sha(stringifyTemplate(base))}
+   store('wk-original-'+hash,z.gzipSync(bytes))
+   totals.distinct++;totals.bytes+=bytes.length;totals.structures+=n;totals.matched+=hit;totals.models++
+  }
+  totals.total++;totals.parts++;totals.works++
+ }
+ totals.group=items.length
+}

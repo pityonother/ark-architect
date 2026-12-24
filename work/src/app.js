@@ -407,8 +407,8 @@ function renderPanel(){
   const looks=withLooks(t)?skins.lib.summary(E()):null
   const record=gallery?.lookup(ref),shot=refPhoto(ref)
   const title=record?.w.title||(ref>=0?names[ref]:t.name)
-  const credit=record?'Wikily #'+record.w.id+'  /  '+record.w.by+(record.w.files.length>1?'  /  第 '+record.f.order+' 份':''):ref===5?'工坊原创  /  11 × 7 格':ref>=0?'Wikily #'+sampleIds[ref]+'  /  '+t.creator:t.creator||'Player'
-  html('info',block('',(shot?'<img class="cover" id="pic" src="'+shot+'" title="查看作者配图对照">':ref===5?'<button class="whole" id="switchLight">切换日光与夜景</button>':'')+'<h2>'+esc(title)+'</h2><samp>'+(record?'<a href="'+sampleURL(ref)+'" target="_blank" rel="noopener noreferrer">'+esc(credit)+' ↗</a>':esc(credit))+'</samp>'+row(btn('rename','工程资料')+btn('example','示例库'))+btn('wholeTier','整栋换材质 · 导出全套','whole'))+
+  const credit=record?.w.collection?'长情群分享  /  模板署名 '+record.w.by:record?'Wikily #'+record.w.id+'  /  '+record.w.by+(record.w.files.length>1?'  /  第 '+record.f.order+' 份':''):ref===5?'工坊原创  /  11 × 7 格':ref>=0?'Wikily #'+sampleIds[ref]+'  /  '+t.creator:t.creator||'Player'
+  html('info',block('',(shot?'<img class="cover" id="pic" src="'+shot+'" title="查看作者配图对照">':ref===5?'<button class="whole" id="switchLight">切换日光与夜景</button>':'')+'<h2>'+esc(title)+'</h2><samp>'+(record&&!record.w.collection?'<a href="'+sampleURL(ref)+'" target="_blank" rel="noopener noreferrer">'+esc(credit)+' ↗</a>':esc(credit))+'</samp>'+row(btn('rename','工程资料')+btn('example','示例库'))+btn('wholeTier','整栋换材质 · 导出全套','whole'))+
   block('建筑概览',kv('构件总数',n+' / 2,000')+'<div class="bar"><div style="width:'+Math.min(n/20,100)+'%"></div></div>'+kv('结构类型',uniq(E().map(e=>e.structure)).length)+kv('本机模型匹配',used+' / '+n)+kv('有本机材质数据',E().filter(e=>{const m=view.model(e);return m.startsWith('@skin/')?skins.hasMaterial(m):view.surfaces.definitions(m).some(x=>x.d)}).length+' / '+n)+kv('对位点',jumps().length)+kv('锁定底图',locked.size)+(looks?.total?kv('已匹配皮肤',looks.resolved+' / '+looks.total)+kv('装饰箱',looks.boxes+' 件')+btn('skShow',skins.enabled?'查看原建筑与箱体':'恢复显示皮肤','whole'):'<p>按 K 打开本机皮肤库，按 L 调整材质与光照。温室保持原样。</p>'))+
   (showroom?block('独立试摆',note('单击装饰换变体，按 B 继续摆同款。按 K 打开皮肤库。这里的改动单独保存，不影响常用工程。')+btn('skRestart','恢复初始庭院 · 可撤销','whole')):'')+
   block('常用构件',tally(false,5)+btn('more','查看完整清单','whole'))+
@@ -1020,7 +1020,7 @@ on('guide',()=>modal('方舟建筑工坊 · 操作指南',
  block('07　示例库',note(materialSeed?'这里保留工坊精选。要换用更多示例，请返回多材质预览窗口。':'点左上角「示例库」。输入作者、标题、材质或 #452 这样的准确编号。单击查看配图和模型，双击打开当前文件。多文件先选份数，再选择「打开编辑」或「叠加到工程」。原件保留站点文件的原始字节，修改后请使用顶部导出。收藏和打开记录仅存本机。'))+
  block('08　换材质',note('属性页可对整栋换材质，也可选中部分构件后换材。温室完整保留，预览只显示基础模型。每个副本都从当前工程独立生成，打开混搭模板时自动统一可换材质，撤销一步可恢复原搭配。已保存的工程与分段包保留手动搭配。全套包含基础版和有变化的版本。'))+
  (skins?block('09　皮肤与装饰箱',note('按 K 打开皮肤库。「同系列」展开全部变体。可旋转大图、叠加箱体，也可指定小、中、大箱。放置时 R 旋转，Q / E 沿表面微调，单击连续摆放，Esc 结束。选中后可换皮肤、切换箱体、调整坐标。B 继续放同款。保存工程保留全部皮肤。示例库和模板锤导入默认使用原建筑，需要保留原作外观时请勾选「保留原皮肤」。')):'')+
- block(skins?'10　预览范围':'09　预览范围',note('按 L 切换日光或夜景，调整曝光、发光和玻璃浓度。预览采用本机 DevKit 模型、UV、法线、材质参数与贴图，光照、材质混合和翻面为近似表现。灯光、染色和活动组件不保证外观一致。检查仅供编辑参考，未在游戏内验证施工。示例来自 Wikily，点击实拍对照查看原作。'))))
+ block(skins?'10　预览范围':'09　预览范围',note('按 L 切换日光或夜景，调整曝光、发光和玻璃浓度。预览采用本机 DevKit 模型、UV、法线、材质参数与贴图，光照、材质混合和翻面为近似表现。灯光、染色和活动组件不保证外观一致。检查仅供编辑参考，未在游戏内验证施工。可在示例库查看作品来源和模板署名。'))))
 window.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]'))return
  if(e.key==='Escape'&&!$('lookPanel').hidden){$('lookClose').click();canvas.focus();return}

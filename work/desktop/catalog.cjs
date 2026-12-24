@@ -30,7 +30,7 @@ const store=(id,bytes,mime='application/octet-stream')=>{
   digest.update(bytes);position+=bytes.length
  }
  keys.set(id,sha);total+=bytes.length
- const type=id.match(/^(wk-original|wk-model|wk-cover|skin-m|skin-t|surface|mesh|thumb|map|scenery|foliage|detail|sample|sky|picture)-/)?.[1]||'index'
+ const type=id.match(/^(wk-original|wk-model|wk-cover|group-native|group-photo|skin-m|skin-t|surface|mesh|thumb|map|scenery|foliage|detail|sample|sky|picture)-/)?.[1]||'index'
  asset(id,sha,type,mime)
 }
 const json=(id,value)=>store(id,z.gzipSync(JSON.stringify(value),{level:6}))
@@ -107,11 +107,21 @@ try{
   a.parts.forEach(([key],i)=>variantMesh(a.id,i,'skin-m-'+key))
  }
  Object.assign(metrics,{decor:lib.boxes.length,boxChoices:cat.looks.filter(a=>a.decor).length,building:lib.structures.length})
- let wk
- require('../wikily/pack.cjs')((id,bytes,mime)=>{store(id,bytes,mime);if(id==='wk-index')wk=JSON.parse(z.gunzipSync(bytes))})
+ let wk,levels
+ const group=fs.existsSync(p.resolve(__dirname,'../../local-data/collections/changqing'))
+ require('../wikily/pack.cjs')((id,bytes,mime)=>{
+  if(id==='wk-index')wk=JSON.parse(z.gunzipSync(bytes))
+  if(group&&id==='wk-levels')levels=JSON.parse(z.gunzipSync(bytes))
+  if(!group||!['wk-index','wk-levels'].includes(id))store(id,bytes,mime)
+ })
+ if(group){
+  require('./group_samples.cjs')({wk,levels,store,catalog,meshes:data.meshes,lib})
+  json('wk-index',wk);json('wk-levels',levels)
+ }
  for(const w of wk.items){
   work(String(w.id),w.title,w.by,w.mode,w.photo?'wk-cover-'+w.photo:null,w.listed)
-  for(const [i,f]of w.files.entries())entry(String(w.id),i,'wk-original-'+f.hash,f.n,f.model?'wk-model-'+f.hash:null)
+  for(const [i,f]of w.files.entries())entry(String(w.id),i,'wk-original-'+f.hash,f.n,
+   f.native?'group-photo-'+f.native:f.model?'wk-model-'+f.hash:null)
  }
  Object.assign(metrics,{works:wk.items.length,templates:wk.totals.distinct,parts:wk.totals.parts})
  const thumbs=process.env.ARK_THUMB_DIR
