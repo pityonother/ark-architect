@@ -173,7 +173,7 @@ def surface_params(mat):
     for kind in ("FloatParams", "ColorParams", "TextureParams"):
         for param in mat[kind]:
             name, value = param["Key"], param["Value"]
-            if not name or not name.replace(" ", "").replace("-", "").isalnum():
+            if not name or not name.replace(" ", "").replace("-", "").replace(",", "").isalnum():
                 raise ValueError(name)
             if kind == "ColorParams":
                 value = [float(value[k]) for k in "RGBA"]

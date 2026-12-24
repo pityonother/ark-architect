@@ -126,6 +126,14 @@ def mesh_text(c):
     )
     asset = c["mesh"]
     extra = ""
+    if c.get("particles"):
+        particles = []
+        for part in c["particles"]:
+            fx = part["path"]
+            particles.append(
+                f'(ParticleSystem="{fx}",Loc={property_text(part["loc"])},Rot={property_text(part["rot"], True)},Scale={property_text(part["scale"])}{override_text(part["params"])})'
+            )
+        extra = ",ParticleSystems=(" + ",".join(particles) + ")"
     if c.get("materials"):
         mats = []
         for idx, value in enumerate(c["materials"]):
@@ -136,7 +144,7 @@ def mesh_text(c):
                 raw = material.get_class().get_path_name() + "'" + value + "'"
             attrs = override_text(c.get("params", {}).get(str(idx), {}))
             mats.append("(MaterialOverride=" + raw + attrs + ")")
-        extra = ",MaterialOverrides=(" + ",".join(mats) + ")"
+        extra += ",MaterialOverrides=(" + ",".join(mats) + ")"
     return f'(StaticMesh="{asset}",MeshLoc={loc},MeshRot={rot},MeshScale={size}{extra})'
 
 
@@ -172,6 +180,10 @@ def build_data(spec):
             assert len(q.components) == len(parts)
             for component, part in zip(q.components, parts):
                 assert part["mesh"] in component.export_text()
+                for particle in part.get("particles", []):
+                    assert particle["path"] in component.export_text(), (
+                        component.export_text()
+                    )
                 for name in part["materials"]:
                     if name:
                         assert name in component.export_text(), component.export_text()
@@ -232,6 +244,55 @@ def configure(spec):
     info["mda"] = mda.mod_custom_cosmetic_entries[0].export_text()
     info["audit"] = audit()
     return info
+
+
+def upgrade_palace(spec, classes, *, write=False):
+    """Validate the backed-up Atelier sample or extend it without changing its IDs."""
+    if u.get_editor_subsystem(u.UnrealEditorSubsystem).get_game_world():
+        raise RuntimeError("在 PIE 结束后再核对资产")
+    if u.EditorLoadingAndSavingUtils.get_dirty_content_packages():
+        raise RuntimeError("先处理编辑器里尚未保存的内容")
+    if (
+        set(classes) != set(spec)
+        or len(spec) != 19
+        or sum(map(len, spec.values())) != 67
+    ):
+        raise ValueError("期待绯蔷宫的 19 种标签、67 个选项")
+    original = audit()
+    expected = {k: len(rows) for k, rows in spec.items()}
+    data = build_data(spec)
+    asset = obj(ROOT + "/Structure_Atelier")
+    current = default(asset).get_editor_property("SkinData")
+    if original["variants"] == expected and set(original["supported"]) == set(
+        classes.values()
+    ):
+        if [r.export_text() for r in current] != [r.export_text() for r in data]:
+            raise ValueError("同名资产的变体数据已不同，保留现场")
+        return original
+    if original["variants"] != dict(
+        Floor_Square=4, Ceiling_Square=5, Wall=4, DecorBox_Small=13
+    ):
+        raise ValueError("不覆盖未知版本")
+    previous = {str(r.tag): r for r in current}
+    for row in data:
+        old = previous.get(str(row.tag))
+        if (
+            old
+            and [str(v.name) for v in old.variants]
+            != [str(v.name) for v in row.variants][: len(old.variants)]
+        ):
+            raise ValueError("原有变体编号不匹配")
+    targets = [u.load_class(None, p) for p in classes.values()]
+    if not all(targets) or not set(original["supported"]).issubset(classes.values()):
+        raise ValueError("底层类未加载完整")
+    if not write:
+        return dict(planned=expected, previous=original)
+    asset.modify()
+    s = default(asset)
+    s.set_editor_property("StructureSkinSupportedStructures", targets)
+    s.set_editor_property("SkinData", data)
+    compile_save(asset)
+    return upgrade_palace(spec, classes)
 
 
 def audit():

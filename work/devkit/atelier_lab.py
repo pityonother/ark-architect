@@ -1,6 +1,7 @@
-"""Local DevKit 5.8.3 replay of the Atelier 43-piece test. Never installs to the live game.
+"""Local DevKit 5.8.3 replay of the Atelier pilot or the two-hammer Rose Palace.
 
-Usage: python -B work/devkit/atelier_lab.py [--check]
+Usage: python -B work/devkit/atelier_lab.py [--palace] [--check]
+--check regenerates the selected plan offline without opening or contacting an editor.
 Requires the previously authored /ArchitectAtelier plugin and two local provider versions.
 Only runs in a dedicated process. Does not save the base map, change entitlements or publish.
 """
@@ -14,6 +15,7 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import tempfile
 import time
 
 from atelier_plan import both_sources
@@ -24,6 +26,8 @@ import worker
 HERE = Path(__file__).resolve().parent
 INDEX = HERE.parent / "output/skins/index/registrations.json"
 OUT = HERE.parent / "output/unified/replay"
+# rose_sequence.signature(job) of the measured rose1/pair1 run, including both parts.
+PALACE_DIGEST = "db140131e9725fca5b57805816d7cbb2abcca5ea332ad9259a17e48d25828b23"
 SPROUT = "SkinKAWGreenHousepakchunk0-Windows"
 DIGESTS2 = {
     "pak": "358fba500f15fd992dee863993e29578fb63818a741c17762c4fba3db7ba5c79",
@@ -52,9 +56,27 @@ ws.set_editor_property('PrimalGameDataOverride',None)
 unreal.EditorLoadingAndSavingUtils.load_map('/Game/Maps/TestMapArea')
 RESULT=ops.editor_status()['dirtyMaps']
 """
-LAUNCH = """
-ns={}
-for name in ('verdict.py','scene.py','finish_sequence.py','unified_hammer.py'):
+
+
+def launch_script(palace=False):
+    if palace:
+        modules = (
+            "verdict.py",
+            "scene.py",
+            "rose_sequence.py",
+            "finish_sequence.py",
+            "rose_study_pie.py",
+            "atelier_palace_pie.py",
+        )
+        entrypoint = f"ns['launch_palace'](ops,folder/'pair1',{PALACE_DIGEST!r})"
+    else:
+        modules = ("verdict.py", "scene.py", "finish_sequence.py", "unified_hammer.py")
+        entrypoint = (
+            "ns['launch_unified'](ops,folder/'both',folder/'model.json',photo='wide')"
+        )
+    return f"""
+ns={{}}
+for name in {modules!r}:
     exec(compile((module/name).read_text('utf-8-sig'),name,'exec'),ns)
 gd=unreal.PrimalGameData.bp_get_game_data()
 registered=gd.loaded_custom_cosmetic_skins
@@ -63,8 +85,10 @@ slot=registered[2]
 assert len(slot.object_skin_entries)==1
 entry=slot.object_skin_entries[0].export_text()
 assert 'CosmeticID=7301,' in entry and '/ArchitectAtelier/Structure_Atelier.' in entry
-RESULT=ns['launch_unified'](ops,folder/'both',folder/'model.json',photo='wide')
+RESULT={entrypoint}
 """
+
+
 OBSERVE = """
 namespace={}
 exec((module/'atelier_slots.py').read_text('utf-8-sig'),namespace)
@@ -88,6 +112,35 @@ def providers():
                     "皮肤资源缺失或版本变化，未启动。请重新核对 " + str(source)
                 )
     return second
+
+
+def prepare_palace(folder):
+    import atelier_palace
+    import atelier_palace_verify
+    import rose_sequence
+    import rose_study
+
+    pair = folder / "pair1"
+    atelier_palace.prepare(pair)
+    job = worker.load(pair / "job.json")
+    if rose_sequence.signature(job) != PALACE_DIGEST:
+        raise ValueError("新生成的绯蔷宫两锤计划与已验证的 pair1 不一致，未启动。")
+    # The final comparison also needs the original nine-hammer actor archive.
+    # Detect missing evidence before launching a dedicated editor.
+    original = rose_study.study.original(rose_study.pristine(rose_study.DEFAULT_PAIR))
+    atelier_palace_verify.load_baseline(atelier_palace_verify.BASELINE, original)
+    return pair
+
+
+def verify_palace(folder):
+    import atelier_palace_verify
+
+    report = atelier_palace_verify.analyze(folder)
+    atelier_palace_verify.export(report, folder)
+    print(json.dumps(report["summary"], ensure_ascii=False), flush=True)
+    print("两锤逐件核对", folder / "构件核对.html", flush=True)
+    if not report["passed"] or report["summary"]["passed"] != 2148:
+        raise ValueError("绯蔷宫两锤检测到差异，请查看 palace-checked.json")
 
 
 class Run(worker.Worker):
@@ -169,10 +222,14 @@ class Run(worker.Worker):
                 self.server.EDITOR.close()
                 time.sleep(2)
 
-    def trial(self, project, exe, second, spec, model):
+    def trial(self, project, exe, second, spec, model, *, palace=False):
         self.folder.mkdir(parents=True, exist_ok=False)
-        worker.dump(self.folder / "model.json", model)
-        worker.dump(self.folder / "spec.json", spec)
+        if palace:
+            folder = prepare_palace(self.folder)
+        else:
+            folder = self.folder / "both"
+            worker.dump(self.folder / "model.json", model)
+            worker.dump(self.folder / "spec.json", spec)
         baseline = digest(project / "Content/Maps/TestMapArea.umap")
         bound = False
         try:
@@ -186,9 +243,12 @@ class Run(worker.Worker):
             self.play = True
             if not self.server.t_pie_start(mode="standalone", wait_s=330).get("ready"):
                 raise RuntimeError("PIE")
-            print(self.call(LAUNCH), flush=True)
-            folder = self.folder / "both"
-            deadline = time.monotonic() + 480
+            started = self.call(launch_script(palace))
+            print(started, flush=True)
+            if palace and (started["pid"] != self.proc.pid or started["count"] != 2148):
+                raise RuntimeError("绯蔷宫场景回传的进程或总件数不符")
+            # Keep the same time budget as the desktop worker for two large parts.
+            deadline = time.monotonic() + (180 * 2 + 3 * 2148 if palace else 480)
             last = None
             while time.monotonic() < deadline:
                 self.check()
@@ -211,6 +271,8 @@ class Run(worker.Worker):
             scene = worker.load(folder / "scene.json")
             if scene["state"] != "complete":
                 raise RuntimeError(scene["detail"])
+            if palace:
+                return verify_palace(folder)
             print("实际材质槽", self.call(OBSERVE)["slots"])
             report = analyze(folder, spec)
             worker.dump(folder / "checked.json", report)
@@ -258,6 +320,11 @@ class Run(worker.Worker):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument(
+        "--palace",
+        action="store_true",
+        help="复跑绯蔷宫 2,148 件两锤实测，默认复跑 43 件小样",
+    )
+    p.add_argument(
         "--check", action="store_true", help="只核对本机版本、文件和实验计划"
     )
     args = p.parse_args()
@@ -277,13 +344,18 @@ def main():
         if not (plugin / "Content" / (name + ".uasset")).is_file():
             raise FileNotFoundError(name)
     second = providers()
-    spec, model = both_sources(INDEX)
+    spec, model = (None, None) if args.palace else both_sources(INDEX)
     if args.check:
-        print(ver, "本机资源已核对，共", len(model["entries"]), "件。")
+        if args.palace:
+            with tempfile.TemporaryDirectory(prefix="ark-atelier-check-") as tmp:
+                prepare_palace(Path(tmp))
+            print(ver, "绯蔷宫两锤计划及对照档案已核对，共 2148 件。", PALACE_DIGEST)
+        else:
+            print(ver, "本机资源已核对，共", len(model["entries"]), "件。")
         return
     run = Run(OUT / datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
     run.server = server
-    run.trial(project, exe, second, spec, model)
+    run.trial(project, exe, second, spec, model, palace=args.palace)
 
 
 if __name__ == "__main__":
