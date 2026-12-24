@@ -16,7 +16,7 @@ DEST = DETAIL / "原片配色复核"
 HOST = WORK / "output/desktop/publish/ARK Architect.exe"
 HEIGHTS = [None, None, 880, 570, 1910, 1110, 560, 622.5, 310, 1570, 17.5, 550, 1170, 1070, 580, 775]
 
-POSE = """([id, shot, camera, z])=>{
+POSE = """([id, shot, camera, z, design])=>{
  const v=arkAssets.testView,lib=v.appearances.lib
  const all=JSON.parse(JSON.parse(localStorage.getItem('ark-architect:local:1')).templateText).entries
  if(shot==='inside'){
@@ -29,6 +29,7 @@ POSE = """([id, shot, camera, z])=>{
     v.visit(xyz(camera[0]),xyz(camera[1]),camera[2])
  }else if(shot==='inside'&&id<3)v.frameView('iso',null,[.3,-.62,1],1.09)
  else if(shot==='inside')v.frameView('iso',null,[-.6,1.52,.85],1.08)
+ else if(design&&shot==='front'&&[5,7,9].includes(id))v.frameView('iso',null,[.8,1,.46],1.11)
  else v.frameView('iso',null,[.96,.58,1.27],1.09)
  v.draw(true);v.render()
  return [v.cam.position.toArray(),v.controls.target.toArray(),v.cam.fov,v.rows.filter(Boolean).length]
@@ -41,7 +42,7 @@ def save(path, data):
     tmp.replace(path)
 
 
-def render(exe, before, subset):
+def render(exe, before, subset, *, design=False):
     folder = FULL if before else ROOT
     manifest = folder / 'index.json'
     start = digest(manifest)
@@ -75,6 +76,19 @@ def render(exe, before, subset):
             assert_open(page,folder,row,issues)
             stats = {'native':h}
             shots = [('whole',None),('front',next(iter(FILM.get(i,{}).values()),None))]
+            if design and i in (5,7,9):
+                shots[1]=('front',None)
+                shots.append(('room',{
+                    5: ([-1560,1880,-590],[-640,1750,540],72),
+                    7: ([2740,820,-1270],[1030,475,-160],72),
+                    9: ([1480,325,-1000],[500,60,1650],72)
+                }[i]))
+            if design and i==4:
+                shots.append(('room',([780,550,-900],[-165,375,240],76)))
+            if design and i==13:
+                shots.append(('room',([125,330,-925],[45,35,-25],75)))
+            if design and i==12:
+                shots[1]=('front',None)
             if i==16:
                 shots.append(('gallery',([3080,2950,-2400],[-300,975,110],36)))
                 shots.append(('room',([-295,412,160],[-215,345,980],78)))
@@ -87,11 +101,12 @@ def render(exe, before, subset):
                 dz=0 if i==10 else -1552.5
                 shots.append(('room',([215,1540+dz,-870],[515,1420+dz,930],72)))
             shots.append(('inside',None))
+            cut = 305 if design and i==13 else HEIGHTS[i-1]
             for shot, camera in shots:
                 other=SHOTS/f"{i:02}-{'after' if before else 'before'}.json"
-                if camera is None and other.exists() and shot in read(other):
+                if camera is None and other.exists() and shot in read(other) and not (design and before and subset):
                     camera=read(other)[shot]['camera'][:3]
-                state = page.evaluate(POSE,[i,shot,camera,HEIGHTS[i-1]])
+                state = page.evaluate(POSE,[i,shot,camera,cut,design])
                 wait_for(lambda: page.locator("#world").get_attribute("data-pending") == "0")
                 page.wait_for_timeout(240)
                 check = page.evaluate("""()=>{const v=arkAssets.testView;v.draw(true);v.render()
@@ -106,7 +121,7 @@ def render(exe, before, subset):
                 if shot=='whole' and not before:
                     (cover / (digest(p)+'.jpg')).write_bytes(p.read_bytes())
             save(stamp,stats)
-    if not before and all((SHOTS/f'{i:02}-after.json').exists() for i in range(1,17)):
+    if not before and all(rows) and all((SHOTS/f'{i:02}-after.json').exists() for i in range(1,17)):
         imgs = {}
         for i,row in enumerate(rows,1):
             stats=read(SHOTS/f'{i:02}-after.json')
@@ -118,7 +133,7 @@ def render(exe, before, subset):
         save(cover/'index.json',dict(source=start,images=imgs))
 
 
-def verify(exe):
+def verify(exe, *, design=False):
     data = read(ROOT/'index.json')
     covers = read(ROOT/'covers/index.json')
     assert data['source']==digest(BASE/'index.json')
@@ -138,10 +153,11 @@ def verify(exe):
             assert digest(FULL/(src['parent']+'.template'))==src['parent']
             assert digest(ROOT/(h+'.json'))==row['hash']
             page.locator('#samples').click()
-            page.locator('#wkFolders [data-kind="video"]').click()
-            cards=page.locator('#wkGrid [data-choose^="vd-"]')
+            kind, prefix=('design','ds-') if design else ('video','vd-')
+            page.locator(f'#wkFolders [data-kind="{kind}"]').click()
+            cards=page.locator(f'#wkGrid [data-choose^="{prefix}"]')
             assert cards.count()==16
-            code='vd-'+h[:10]
+            code=prefix+h[:10]
             card=page.locator(f'#wkGrid [data-choose="{code}"]')
             card.click()
             wait_for(lambda: card.locator('img').evaluate('i=>i.complete&&i.naturalWidth>0'))
@@ -150,7 +166,7 @@ def verify(exe):
             if i==16:
                 page.mouse.move(1,1)
                 page.screenshot(path=SHOTS/'library.png')
-            for k in ('cq-'+src['original'][:10],'cp-'+src['parent'][:10],code):
+            for k in ('cq-'+src['original'][:10],('vd-' if design else 'cp-')+src['parent'][:10],code):
                 page.locator(f'#wkInspect [data-related="{k}"]').click()
             assert page.locator('#wkSkins').is_checked()
             assert '保存副本' in page.locator('#wkRaw').inner_text()
@@ -166,7 +182,7 @@ def verify(exe):
              return [v.rows.filter(r=>r?.p?.startsWith('@skin/')).length,v.appearances.failures,
               v.surfaces.failures,v.surfaces.pending]}""")
             assert check==[src['originalCount']+src['count'],0,0,0] and not issues,(check,issues[:2])
-            if i in (5,7,9,13):
+            if not design and i in (5,7,9,13):
                 count=page.evaluate("""()=>arkAssets.testView.rows.filter(r=>r?.o?.geometry.attributes.uv1 &&
                     [r.o.material].flat().some(m=>m.arkDyeMask?.image?.width>0)).length""")
                 assert count==src['colorCount'], (i,count,src['colorCount'])

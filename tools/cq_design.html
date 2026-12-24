@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工坊原创改造 · 方舟建筑工坊</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f5f2eb;--muted:#a5b9c4;--accent:#f3ce90;--line:#344451;--panel:#15232d}
+body{margin:0;background:#0d161e;color:var(--ink);font:15px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif}
+main{width:min(94%,1620px);margin:0 auto 72px}
+header,.row,.tools,.actions,.tabs,.choices{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row,.tools{justify-content:space-between}
+header{padding:20px 0;border-bottom:1px solid var(--line)}
+header small,.over{color:var(--accent);font:600 12px/1.6 Consolas,monospace;letter-spacing:2px}
+h1,h2,h3,p{margin:0}
+h1,h2,.name{font-family:"Songti SC","SimSun","Noto Serif CJK SC",serif}
+h1{font-size:clamp(36px,4.2vw,65px);letter-spacing:.05em;line-height:1.32}
+h2{font-size:clamp(26px,3vw,40px)}
+.intro{display:flex;justify-content:space-between;align-items:center;gap:22px;margin:32px 0}
+.intro p{margin-top:9px;max-width:720px}
+.stats{display:flex;gap:32px}
+.stats span{color:var(--muted);font-size:13px;white-space:nowrap}
+.stats strong{display:block;color:var(--ink);font:normal 34px Georgia,serif;font-variant-numeric:tabular-nums}
+a,button{font:inherit;color:inherit;cursor:pointer;text-decoration:none}
+a{color:var(--accent)}
+button{border:none;background:transparent;padding:0}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.tools{margin:0 0 18px}
+.actions,.tabs,.choices{gap:6px}
+.actions a,.tabs button,.choices button,.nav button{font-size:14px;padding:6px 14px;border:1px solid var(--line);border-radius:6px;white-space:nowrap}
+.actions a:first-child,.tabs button[aria-pressed=true],.choices button[aria-pressed=true]{background:var(--accent);color:#15232d;border-color:transparent}
+button:hover,a:hover,summary:hover{color:white;border-color:var(--accent)}
+p,small,footer{color:var(--muted)}
+#list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 18px}
+.tile{display:block;text-align:left;width:100%;overflow:hidden;border-radius:9px;background:var(--panel);border:1px solid #263745;transition:.16s}
+.tile:hover{border-color:var(--accent);transform:translateY(-2px)}
+.tile img,figure img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.info{display:block;padding:13px 16px 16px}
+.name{font-weight:700;font-size:23px}
+.info small{display:block;font-size:13px}
+.info .row{margin-bottom:4px}
+.id{color:var(--accent);font:14px Consolas,monospace}
+footer{margin-top:34px;line-height:2;font-size:14px;border-top:1px solid var(--line);padding-top:15px}
+dialog{width:min(96vw,1580px);max-width:none;max-height:95vh;padding:0;background:#101c25;color:inherit;border:1px solid #405463;border-radius:10px}
+dialog::backdrop{background:#060c11de}
+body:has(dialog[open]){overflow:hidden}
+dialog header{background:#101c25;padding:12px 24px;position:sticky;top:0;z-index:3}
+.nav{display:flex;gap:6px;align-items:center}
+section{padding:18px 24px 26px}
+#images{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#images.single{grid-template-columns:1fr;max-width:1060px;margin:auto}
+figure{margin:0;position:relative;overflow:hidden;border-radius:6px}
+figure a{cursor:zoom-in}
+figcaption{position:absolute;top:9px;left:9px;font-size:12px;color:#fff;background:#101c25eb;padding:3px 10px;border-radius:5px;pointer-events:none}
+#story{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:17px 0}
+#story b{color:var(--accent);margin-right:10px;font-size:14px}
+#story p{color:#e7e8e3}
+#meta{font-size:14px}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+summary{cursor:pointer;color:var(--ink)}
+#swatches{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+i{display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:6px;border-radius:50%;border:1px solid #ffffff44}
+#styles{columns:3;margin-top:12px;font:13px/1.8 Consolas,monospace}
+#styles div{break-inside:avoid}
+@media(max-width:990px){#list{grid-template-columns:1fr 1fr}.intro{align-items:start;flex-direction:column}.stats strong{font-size:28px}#styles{columns:2}}
+@media(max-width:680px){#list,#images,#story{grid-template-columns:1fr}.stats{gap:14px}.stats span{font-size:11px}.stats strong{font-size:24px}dialog header,section{padding:12px}#story{gap:10px}#styles{columns:1}.nav button,.tabs button,.choices button,.actions a{padding:6px 9px;font-size:13px}dialog header{gap:6px}.intro{margin:20px 0}.tile .name{font-size:22px}}
+</style>
+<main>
+<header><small>ARK ARCHITECT　 /　 MATERIAL STUDIES</small><div class="actions"><a href="示例库.png" target="_blank">工坊入口图 ↗</a><a href="逐件设计.json" download>逐件明细 ↓</a></div></header>
+<div class="intro"><div><h1>工坊原创改造</h1><p>沿用长情群分享的建筑结构，为每栋重新选材。点开建筑，对比同一机位下的外观和室内细节。</p></div><div class="stats" id="stats"></div></div>
+<div class="tools"><div class="tabs" id="angle"></div><div class="choices" id="version"></div></div>
+<div id="list"></div>
+<footer>画面由方舟建筑工坊加载模板锤后渲染。统计以「原片配色」为基准，换肤和染色可以发生在同一件上。剖面会临时隐藏上层和装饰箱，灯架改用梁底视角。<br>原有 33 面温室墙和 1 座金属海洋平台保持原样。已有的 157 条 BSE 变换沿用上版。<br>皮肤库把 342 件精灵楼板、32 盏灯笼和 3 件发光藤饰标为部分预览。模型可以显示，局部材质与动态特效可能有差异。游戏内显示和自动应用取决于模组与服务器设置，本次未进游戏验证。</footer>
+</main>
+<dialog aria-labelledby="title">
+<header><div><small id="base"></small><h2 id="title"></h2></div><div class="nav"><button id="prev">← 上一份</button><button id="next">下一份 →</button><button id="exit">关闭 ×</button></div></header>
+<section>
+<div class="tools"><div class="tabs" id="views"></div><div class="choices" id="mode"></div></div>
+<div id="images"></div>
+<div id="story"><p><b>外观</b><span id="ext"></span></p><p><b>内部</b><span id="int"></span></p></div>
+<div class="row"><p id="meta"></p><div class="actions"><a id="native" download>模板锤 ↓</a><a id="json" download>编辑 JSON ↓</a></div></div>
+<details><summary>查看染料、分区和皮肤变体</summary><div id="swatches"></div><p id="zones"></p><div id="styles"></div></details>
+</section></dialog>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+const $=id=>document.getElementById(id),dlg=document.querySelector('dialog')
+const {cards,legend,totals}=JSON.parse($('data').textContent)
+const fmt=n=>n.toLocaleString('zh-CN'),num=i=>String(i).padStart(2,'0')
+const node=(tag,text,cl)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cl)e.className=cl;return e}
+const labels=['原片配色版','原创改造版']
+const sorted=obj=>Object.entries(obj).sort((a,b)=>b[1]-a[1])
+let angle='front',ver=1,index=0,view,mode='pair'
+const shots={front:'外观',whole:'全景',gallery:'环廊',room:'内部近景',inside:'剖面'}
+for(const [label,n] of [['独立模板',cards.length],['换肤或改变体',totals.looks],['楼板、地基及梁改动',totals.surfaces]]){
+ const e=node('span',label);e.prepend(node('strong',fmt(n)));$('stats').append(e)
+}
+function choices(id,items,value,fn){
+ const bar=$(id);bar.replaceChildren()
+ for(const [k,name] of items){
+  const b=node('button',name);b.dataset.key=k;b.setAttribute('aria-pressed',k===value)
+  b.onclick=()=>{fn(k);bar.querySelector('button[aria-pressed=true]')?.focus({preventScroll:true})}
+  bar.append(b)
+ }
+}
+function main(){
+ choices('angle',[['front','外观'],['inside','剖面与梁底'],['room','内部近景']],angle,k=>{angle=k;main()})
+ choices('version',[[0,labels[0]],[1,labels[1]]],ver,k=>{ver=k;main()})
+ const list=$('list');list.replaceChildren()
+ cards.forEach((a,i)=>{
+  if(!a.views[angle])return
+  const tile=node('button',null,'tile'),img=node('img')
+  tile.dataset.id=a.id
+  img.alt=a.theme+' · '+shots[angle];img.src=a.views[angle][ver]
+  const info=node('span',null,'info'),row=node('span',null,'row')
+  row.append(node('span',a.theme,'name'),node('span',num(a.id)+' / 16','id'))
+  info.append(row,node('small',a.base+'　·　'+fmt(a.n)+' 件'))
+  tile.append(img,info);list.append(tile)
+  tile.onclick=()=>{mode='pair';openCard(i,angle);dlg.showModal()}
+ })
+}
+function compare(){
+ const a=cards[index],pair=a.views[view],images=$('images')
+ choices('views',Object.keys(a.views).map(k=>[k,k==='inside'&&a.id<3?'梁底':shots[k]]),view,k=>{view=k;compare()})
+ choices('mode',[['pair','并排对照'],[0,labels[0]],[1,labels[1]]],mode,k=>{mode=k;compare()})
+ images.replaceChildren();images.classList.toggle('single',mode!=='pair')
+ pair.forEach((src,i)=>{
+  if(mode!=='pair'&&mode!==i)return
+  const f=node('figure'),link=node('a'),img=node('img')
+  link.href=src;link.target='_blank';link.rel='noopener';link.title='打开大图'
+  img.src=src;img.alt=a.theme+' · '+labels[i]+' · '+shots[view]
+  link.append(img);f.append(link,node('figcaption',labels[i]));images.append(f)
+ })
+}
+function openCard(i,shot){
+ index=(i+cards.length)%cards.length
+ const a=cards[index]
+ view=a.views[shot]?shot:'front'
+ $('title').textContent=a.theme
+ $('base').textContent=num(a.id)+'　/　'+a.base+'　·　'+fmt(a.n)+' 件'
+ $('ext').textContent=a.exterior;$('int').textContent=a.interior
+ $('meta').textContent='共改动 '+fmt(a.changed)+' 件　·　换肤或改变体 '+fmt(a.lookCount)+' 件　·　染色调整 '+fmt(a.colorCount)+' 件'
+ $('native').href=a.native;$('json').href=a.hash
+ $('zones').textContent=sorted(a.zones).map(([k,v])=>k+' '+fmt(v)+' 件').join('　/　')
+ $('styles').replaceChildren(...sorted(a.styles).map(([k,v])=>node('div',k+'　× '+fmt(v))))
+ $('swatches').replaceChildren(...sorted(a.colors).map(([k,v])=>{
+  const c=legend.find(c=>c.id===+k)
+  const s=node('span',c.zh+' #'+k+' · '+fmt(v)+' 区'),chip=node('i')
+  chip.style.background=c.hex;s.prepend(chip);return s
+ }))
+ dlg.querySelector('details').open=false;dlg.scrollTop=0;compare()
+}
+function step(d){
+ let i=index
+ do{i=(i+cards.length+d)%cards.length}while(!cards[i].views[angle])
+ openCard(i,view)
+ $(d===1?'next':'prev').focus({preventScroll:true})
+}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
+$('exit').onclick=()=>dlg.close()
+dlg.onkeydown=e=>{
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
+}
+main()
+</script>
+</html>
