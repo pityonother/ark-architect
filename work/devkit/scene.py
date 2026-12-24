@@ -441,6 +441,9 @@ class Test:
                                    rotation=s.get_actor_rotation().to_tuple(),
                                    flip=bool(s.is_flipped),skin=path(s.structure_skin_class) or 'None',
                                    colors=list(s.structure_colors),variant=str(s.current_variant_tag),
+                                   skinStrings=list(s.skin_persistent_data.string_params),
+                                   visibleMeshes=[path(c.static_mesh) for c in s.get_components_by_class(U.StaticMeshComponent)
+                                                  if c.static_mesh and c.is_visible() and not c.hidden_in_game],
                                    cosmeticId=int(s.my_custom_cosmetic_structure_skin_id),
                                    cosmeticVariant=int(s.my_custom_cosmetic_structure_skin_variant_id)))
         findings = compare(self.rows,self.base,actors,self.plan['ids'])

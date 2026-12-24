@@ -1,6 +1,7 @@
 """Run one desktop request in a fresh local 5.8 TestMapArea. No commands come from a template."""
 from pathlib import Path
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -66,6 +67,7 @@ class Worker:
         self.folder = folder.resolve()
         self.started = time.time()
         self.proc = self.server = self.play = self.config = self.baseline = None
+        self.cosmetics = None
         self.log = self.folder/'adk.log'
         self.cancel = self.folder/'cancel'
         self.scene = self.folder/'scene.json'
@@ -93,6 +95,19 @@ class Worker:
             raise RuntimeError('检测到已有 DevKit 会话。已保留现场，待关闭该会话后可重新验证。')
         if self.cancel.exists():
             raise Cancelled
+        # The workstation's configured callback port may be occupied or
+        # excluded by Windows. Use a loopback port for this child process only.
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1',0))
+            self.server.CFG['command_endpoint']=list(listener.getsockname())
+        flags=[]
+        if job.get('dreamhouse') is True:
+            from dreamhouse import LocalCosmetics
+            if not any(e.get('skinId')==1375642 for p in job['parts'] for e in p['template']['entries']):
+                raise ValueError('本次模板未使用 Dreamhouse 外观')
+            self.status('checking','正在核验本机 Deluxe Dreamhouse 9404233，并准备隔离挂载')
+            self.cosmetics=LocalCosmetics()
+            flags=self.cosmetics.flags()
         self.config = project/'Saved/Config/WindowsEditor/EditorPerProjectUserSettings.ini'
         private_settings=self.folder/'EditorPerProjectUserSettings.ini'
         if self.config.is_file():
@@ -105,6 +120,8 @@ class Worker:
         startup.wShowWindow = subprocess.SW_HIDE
         cmd = (subprocess.list2cmdline([str(exe), *ARGS])+' -ABSLOG="'+str(self.log)+'"'
                +' -EditorPerProjectUserSettingsIni="'+str(private_settings)+'"')
+        if flags:
+            cmd+=' '+' '.join(flags)
         self.proc = subprocess.Popen(cmd, cwd=exe.parent, startupinfo=startup,
                                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                      stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
@@ -144,6 +161,10 @@ class Worker:
                 time.sleep(2)
         if self.cancel.exists():
             raise Cancelled
+        if self.cosmetics:
+            self.cosmetics.register(self)
+            if self.cancel.exists():
+                raise Cancelled
         self.status('play','正在启动单机 PIE，等待角色和游戏规则就绪')
         self.play = True
         ans = self.server.t_pie_start(mode='standalone',wait_s=250)
@@ -220,6 +241,12 @@ RESULT=ns['launch'](ops,folder)
                 pass  # A missing telemetry sample has no bearing on the test.
             time.sleep(.65)
         self.summary=write_summary(self.folder)
+        if self.cosmetics and self.summary['verified'] and not self.cancel.exists():
+            try:
+                self.cosmetics.follow(self,MODULE,load,dump)
+            except Exception as exc:
+                traceback.print_exc()
+                self.warnings.append('原生施工结果已保留，独立变体试验未完成。'+str(exc)[:180])
 
     def close(self):
         if not self.proc:
@@ -285,6 +312,11 @@ unreal.SystemLibrary.quit_editor()
             except Exception as exc:
                 traceback.print_exc()
                 self.warnings.append('退出测试时遇到问题。'+str(exc)[:150])
+            if self.cosmetics and (not self.proc or self.proc.poll() is not None):
+                try:
+                    self.cosmetics.cleanup()
+                except OSError:
+                    self.warnings.append('挂载副本暂时被占用，保留于 '+str(self.cosmetics.mount))
             if self.lock:
                 self.lock.close()
             self.status(state,message,done=True,finished=time.time())

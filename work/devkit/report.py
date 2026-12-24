@@ -32,6 +32,7 @@ def validate(req):
     if not isinstance(req,dict) or not TOKEN.fullmatch(req.get('id','')):
         raise ValueError('缺少本机任务编号')
     if (type(req.get('ledge',False)) is not bool or type(req.get('snapTest',False)) is not bool
+            or type(req.get('dreamhouse',False)) is not bool
             or not 1 <= len(req['parts']) <= 64):
         raise ValueError('请先检查分段设置')
     all_ids = set()
@@ -69,7 +70,8 @@ def summarize(scene):
              'total','stageCount','start','stop')}
     root.update(built=0, stages=[], issues=[], skins=0, skinDifferences=[], flipDifferences=[],
                 moves=len(scene.get('moves',[])), maxPosition=0, maxDegrees=0, unexpected=0,
-                observedPaint=0,paintDifferences=[],observedVariants=0,variantDifferences=[])
+                observedPaint=0,paintDifferences=[],observedVariants=0,variantDifferences=[],
+                observedCosmetics=0,cosmeticDifferences=[],observedSkinVariants=0,skinVariantDifferences=[])
     for order,r in enumerate(scene['stages'],1):
         c = r.get('comparison',{})
         row = {key:r.get(key) for key in
@@ -85,9 +87,10 @@ def summarize(scene):
         root['built'] += n
         root['skins'] += row['expectedSkins']
         root['unexpected'] += len(c.get('unexpected',[]))
-        for k in ('skinDifferences','flipDifferences','paintDifferences','variantDifferences'):
+        for k in ('skinDifferences','flipDifferences','paintDifferences','variantDifferences',
+                  'cosmeticDifferences','skinVariantDifferences'):
             root[k].extend(c.get(k,[]))
-        for k in ('observedPaint','observedVariants'):
+        for k in ('observedPaint','observedVariants','observedCosmetics','observedSkinVariants'):
             root[k] += c.get(k,0)
         for k in ('maxPosition','maxDegrees'):
             root[k] = max(root[k],c.get(k,0))

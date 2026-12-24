@@ -53,6 +53,33 @@ class TestVerification(unittest.TestCase):
         c=compare([entry()],[120,1,0],[a],[91])
         self.assertEqual((c['matched'],c['missing'],c['unexpected']),(0,[91],[a['name']]))
 
+    def test_cosmetic_registration_does_not_prove_variant(self):
+        e=entry()
+        e.update(skin='Garden_C',skinId=40,skinVariant=48,skinData={'stringParams':['VRT^42']})
+        a=actor()
+        a.update(skin=e['skin'],cosmeticId=40,cosmeticVariant=48)
+        def probe():
+            return compare([e],[120,1,0],[a],[561])
+        self.assertEqual(probe()['observedSkinVariants'],0)  # old report
+        a.update(skinStrings=[])
+        c=probe()
+        self.assertEqual((c['matched'],c['skinDifferences'],c['cosmeticDifferences']),(1,[],[]))
+        self.assertEqual((c['observedSkinVariants'],c['skinVariantDifferences']),(1,[561]))
+        a.update(skinStrings=['VRT^42','SCALE^2'])
+        self.assertEqual(probe()['skinVariantDifferences'],[])
+        a.update(cosmeticVariant=49)
+        self.assertEqual(probe()['cosmeticDifferences'],[561])
+        self.assertEqual(probe()['skinVariantDifferences'],[561])
+        # A same-pose pair must not be counted in observation order.
+        other=deepcopy(e)
+        other.update(skinVariant=49)
+        b=deepcopy(a)
+        b.update(name='Floor_C_1',cosmeticVariant=48)
+        c=compare([e,other],[120,1,0],[a,b],[561,562])
+        self.assertEqual(c['observedCosmetics'],2)
+        self.assertEqual(c['skinVariantDifferences'],[])
+        self.assertEqual(c['pairs'][0][1],b['name'])
+
     def test_stage_indices_and_native_inputs(self):
         p=dict(template=dict(dataVersion=1,entries=[entry()],snapOverrides=[0]),ids=[2014])
         req=dict(id='test',parts=[p])

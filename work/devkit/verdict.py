@@ -61,6 +61,22 @@ def match_upload(source, ordered):
     return mapping, changes
 
 
+def skin_parameters(entry, actor):
+    """Keep class, cosmetic registration and VRT separate. None means unobserved."""
+    ids = None
+    if entry.get('skinId') and 'cosmeticId' in actor and 'cosmeticVariant' in actor:
+        ids = (entry['skin']==actor['skin'] and entry['skinId']==actor['cosmeticId']
+               and entry['skinVariant']==actor['cosmeticVariant'])
+    def variants(strings):
+        return [s for s in strings if isinstance(s,str) and s.startswith('VRT^')]
+    requested = variants(entry.get('skinData',{}).get('stringParams') or [])
+    vrt = None
+    if requested and 'skinStrings' in actor:
+        vrt = (entry['skin']==actor['skin'] and requested==variants(actor['skinStrings'])
+               and (ids if entry.get('skinId') else True))
+    return ids, vrt
+
+
 def compare(rows, origin, actors, ids):
     """Consume each actor at most once. Keep position and skin verdicts separate."""
     if len(rows) != len(ids) or len(set(ids)) != len(rows):
@@ -75,6 +91,8 @@ def compare(rows, origin, actors, ids):
     flipped = []
     paint = []
     variants = []
+    registrations, skin_variants = [], []
+    observed_ids = observed_vrt = 0
     observed_paint = observed_variants = 0
     dmax = amax = 0.0
     for e, source_id in zip(rows, ids):
@@ -93,17 +111,29 @@ def compare(rows, origin, actors, ids):
                         a = actors[i]
                         d, r = dist(a['location'], pos), rotation_error(a['rotation'], rot)
                         if d <= 0.1 and r <= 0.05:
-                            candidates.append((d, r, a['skin'] != e['skin'], i))
+                            # Coincident wall decorations can share position and class.
+                            # Break exact ties using the observed skin metadata.
+                            mis = sum(v is False for v in skin_parameters(e,a))
+                            candidates.append((d, r, a['skin'] != e['skin'], mis, i))
         if not candidates:
             missing.append(source_id)
             continue
-        d, r, wrong, i = min(candidates)
+        d, r, wrong, _, i = min(candidates)
         used.add(i)
         a = actors[i]
         dmax, amax = max(dmax, d), max(amax, r)
         matched.append([source_id, a['name'], round(d, 6), round(r, 6)])
         if wrong:
             skins.append(source_id)
+        reg, vrt = skin_parameters(e, a)
+        if reg is not None:
+            observed_ids += 1
+            if not reg:
+                registrations.append(source_id)
+        if vrt is not None:
+            observed_vrt += 1
+            if not vrt:
+                skin_variants.append(source_id)
         if a.get('flip') != e['bIsFlipped']:
             flipped.append(source_id)
         if 'colors' in a and e.get('colors'):
@@ -116,6 +146,8 @@ def compare(rows, origin, actors, ids):
                 variants.append(source_id)
     return dict(count=len(rows), actual=len(actors), matched=len(matched), missing=missing,
                 unexpected=[a['name'] for i, a in enumerate(actors) if i not in used],
+                observedCosmetics=observed_ids, cosmeticDifferences=registrations,
+                observedSkinVariants=observed_vrt, skinVariantDifferences=skin_variants,
                 maxPosition=dmax, maxDegrees=amax, pairs=matched, skinDifferences=skins,
                 observedPaint=observed_paint, paintDifferences=paint, observedVariants=observed_variants,
                 variantDifferences=variants, expectedSkins=sum(e['skin'] != 'None' for e in rows),
