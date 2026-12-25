@@ -1,0 +1,89 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>逐潮 · 云海白鳐 | 施工影集</title>
+<style>
+:root{color-scheme:dark;--bg:#091920;--ink:#eef9fc;--muted:#a4bac1;--line:#28444c;--accent:#92e1d5;--gold:#ecc385}
+*{box-sizing:border-box}body{margin:0 auto;background:var(--bg);color:var(--ink);font:15px/1.65 "Microsoft YaHei UI",sans-serif;max-width:1570px;padding:26px 4vw 68px}
+a{color:var(--accent);text-underline-offset:4px}h1,h2{font:600 clamp(28px,3.2vw,48px)/1.2 "Noto Serif SC",SimSun,serif;letter-spacing:3px;margin:8px 0 18px}
+h2{font-size:28px;margin:34px 0 12px}small,.meta{font-size:12px;letter-spacing:2.5px;color:var(--gold)}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+p{color:var(--muted);margin:8px 0 16px}.modes{display:flex;gap:5px;flex-wrap:wrap}
+button{font:inherit;color:var(--ink);cursor:pointer;border:1px solid var(--line);border-radius:5px;background:#102730;padding:7px 14px}
+button[aria-pressed=true]{background:var(--accent);color:#072829;border-color:var(--accent)}button:hover,button:focus-visible{border-color:#fff}
+figure{position:relative;margin:0;background:#061219}
+figure img{display:block;width:100%;height:min(61vh,48vw);min-height:260px;object-fit:contain}
+figcaption{position:absolute;bottom:12px;left:14px;padding:5px 12px;background:#061219db;border-radius:3px;pointer-events:none}
+.rail{display:flex;overflow-x:auto;gap:7px;padding:10px 0 12px;scrollbar-color:#31515f var(--bg)}
+.rail button{display:block;padding:3px 3px 5px;font-size:13px;min-width:111px}
+.rail img{width:100%;height:56px;object-fit:cover;display:block;margin-bottom:4px}
+#desc{color:var(--ink);margin:4px 0 14px}.meta{display:block;margin-top:8px}
+section{border-top:1px solid var(--line);margin-top:22px}
+.grid{display:grid;grid-template-columns:minmax(360px,1.1fr) minmax(350px,1fr);gap:4%;align-items:center}
+#map{background:#0d242d;width:100%;max-height:510px;display:block}
+#map text{font-size:14px;fill:var(--ink);font-family:"Microsoft YaHei UI",sans-serif}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:400}
+strong{color:var(--accent)}.small{font-size:13px}
+@media(max-width:860px){body{padding:18px 16px 52px}.grid{display:block}figure img{min-height:170px;height:auto;aspect-ratio:1.78}.modes button{font-size:13px;padding:6px 9px}.rail button{min-width:91px}figcaption{font-size:12px;bottom:4px;left:4px}#map{margin-bottom:16px}td,th{font-size:13px;padding:7px 3px}}
+</style></head>
+<body>
+<header><div><small>ARK ARCHITECT　/　工坊原创</small><h1>逐潮 · 云海白鳐</h1></div>
+<div class="modes" id="modes"><button data-mode="atelier">完工统一套皮</button><button data-mode="stock">原模组随建随套</button><button data-mode="workshop">工坊预览</button></div></header>
+<figure><a id="open" target="_blank" rel="noopener"><img id="picture" alt=""></a><figcaption id="title"></figcaption></figure>
+<div class="rail" id="rail"></div>
+<div class="row"><span class="meta" id="num"></span><span class="small">← → 切换机位　·　点击大图查看原图</span></div>
+<p id="desc" aria-live="polite"></p>
+<section><h2>从潮汐厅向外接三锤</h2>
+<p>图中一格是一块地基。站在尾桥朝主厅看，左手是左翼。选中施工段，查看地基、瞄准点和安全站位。</p>
+<div class="grid"><svg id="map" viewBox="-310 -112 620 486" role="img" aria-label="按模板坐标绘制的实建地基对位图"></svg>
+<div><div class="modes" id="stages"></div><h3 id="stageName"></h3><p id="stageTip"></p>
+<p class="small">浅青方块为当前地基，金色圆圈为模板原点，白色连线连接两块相邻地基。金色十字标出落锤后建议站位。图中上方为工程 +Y，左右为 −X 和 +X。</p>
+<table><thead><tr><th>施工段</th><th>原点偏移（格）</th><th>实建</th><th>吸附偏差</th></tr></thead>
+<tbody><tr><td>潮汐厅</td><td>0，0</td><td>246</td><td>起点</td></tr><tr><td>左翼</td><td>−14，0</td><td>294</td><td>0 cm</td></tr><tr><td>右翼</td><td>+14，0</td><td>294</td><td>0 cm</td></tr><tr><td>尾桥</td><td>0，−17</td><td>162</td><td>0 cm</td></tr></tbody></table>
+<p><strong>预留平地约 50 × 40 格。</strong>实际落点和三处吸附均在 DevKit 的平坦测试地图验证。服务器、地形与模组授权会影响结果。</p>
+</div></div></section>
+<section><h2>两轮测试，区分构造与外观</h2>
+<p>保留原模组引用的四份模板，经原版锤在默认碰撞下建齐 996 件。施工时开启自动套用后，495 件的可见模型与工坊吻合。30 个装饰箱仍存在，未保留目标缩放。</p>
+<p>另一轮使用本机临时统一主题，施工时关闭自动套皮，完工后每锤选择一次模板皮肤并确认。996 件可见模型及 30 处缩放均与工坊匹配。这个主题只在本机测试环境中启用。四份游戏文件保留原模组引用。</p>
+<p>两组 DevKit 照片均取自实际自动建造完成的场景。工坊与 DevKit 使用同一机位与目标，画幅、材质和光照有差异。</p></section>
+<script>
+const data=__DATA__
+const el=id=>document.getElementById(id),modes=['atelier','stock','workshop']
+let view=0,mode='atelier'
+function render(follow=false){
+ const s=data.shots[view],url=mode+'/'+s.name+'.png'
+ el('picture').src=el('open').href=url
+ el('picture').alt=s.caption
+ el('title').textContent=s.caption
+ el('num').textContent=String(view+1).padStart(2,'0')+' / '+data.shots.length+'　'+['DEVKIT　完工套皮','DEVKIT　随建随套','工坊　展厅'][modes.indexOf(mode)]
+ el('desc').textContent=['本机统一主题完成后，996 件模型匹配，30 处装饰箱缩放正确。','原模组随施工应用，996 件完成，495 件模型匹配。对照翼面、花拱和树木的位置。','原模组设计稿，所有构件可在随附工程里单独编辑。'][modes.indexOf(mode)]
+ for(const b of el('modes').children)b.setAttribute('aria-pressed',b.dataset.mode===mode)
+ Array.from(el('rail').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===view))
+ if(follow)el('rail').children[view].scrollIntoView({block:'nearest',inline:'nearest'})
+}
+for(const b of el('modes').children)b.onclick=()=>{mode=b.dataset.mode;render()}
+data.shots.forEach((s,i)=>{
+ const b=document.createElement('button'),im=document.createElement('img')
+ im.src='atelier/'+s.name+'.png';im.alt='';b.append(im,document.createTextNode(data.labels[i]))
+ b.onclick=()=>{view=i;render(true)};el('rail').append(b)
+})
+document.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight'].includes(e.key))return
+ view=(view+(e.key==='ArrowRight'?1:-1)+data.shots.length)%data.shots.length;render(true)})
+const names=['潮汐厅','左翼','右翼','尾桥'],tips=[
+'先在空地确认主厅朝向。主厅中心定为 (0, 0)，朝后给长桥留 29 格，左右分别留至少 24 格。',
+'对准主厅中心左侧第 14 格。检查左翼第 1 块地基在 (−5, 0)，紧邻主厅 (−4, 0)。确认后走到原点前方约 7 格再启动。',
+'对准主厅中心右侧第 14 格。检查右翼第 1 块地基在 (5, 0)，紧邻主厅 (4, 0)。确认后同样离开翼下地基行。',
+'对准主厅中心向后第 17 格。桥首 (0, −8) 贴住主厅 (0, −7)。桥面与主厅同高，远端三段迎宾梯落地。']
+function plan(i){
+ let svg='<defs><pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle r="1" fill="#31515c"/></pattern></defs><rect x="-310" y="-112" width="620" height="486" fill="url(#dots)"/>'
+ for(const [k,x,y] of data.cells)svg+='<rect x="'+(x*12-5)+'" y="'+(-y*12-5)+'" width="10" height="10" rx="1" fill="'+(k===i?'#92e1d5':k<i?'#57859a':'#24434e')+'"/>'
+ const [x,y]=[[0,0],[-168,0],[168,0],[0,204]][i]
+ svg+='<circle cx="'+x+'" cy="'+y+'" r="11" stroke="#ffc268" stroke-width="3" fill="none"/>'
+ if(i)svg+='<path d="'+['','M-48 0h-12','M48 0h12','M0 84v12'][i]+'" stroke="white" stroke-width="5" stroke-linecap="round"/>'
+ const [a,b]=[[ -77,-2],[-168,-86],[168,-86],[-77,202]][i]
+ svg+='<path d="M'+(a-7)+' '+b+'h14M'+a+' '+(b-7)+'v14" stroke="#ffc268" stroke-width="3"/>'
+ svg+='<text x="-249" y="111">02　左翼</text><text x="172" y="111">03　右翼</text><text x="-33" y="-85">01　主厅</text><text x="28" y="207">04　尾桥</text>'
+ el('map').innerHTML=svg;el('stageName').textContent='0'+(i+1)+'　'+names[i];el('stageTip').textContent=tips[i]
+ Array.from(el('stages').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+}
+names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>plan(i);el('stages').append(b)})
+render();plan(1)
+</script></body></html>

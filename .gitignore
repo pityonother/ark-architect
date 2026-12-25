@@ -9,6 +9,7 @@
 !/tools/**/*.mjs
 !/tools/group_compare.html
 !/tools/manta_compare.html
+!/tools/ray_dock.html
 !/tools/**/*.ps1
 !/desktop/*.cs
 !/desktop/*.csproj
