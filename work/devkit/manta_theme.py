@@ -47,7 +47,7 @@ def convert(template, state):
     return out
 
 
-def prepare(folder=BASE):
+def prepare(folder=BASE, *, source=SOURCE):
     folder = Path(folder)
     idx = WORK / "output/skins/index"
     db = (
@@ -63,7 +63,7 @@ def prepare(folder=BASE):
         for x in catalog["looks"]
         for n in [x["n"], *x.get("aliases", [])]
     }
-    raw = SOURCE.read_bytes()
+    raw = source.read_bytes()
     t = json.loads(raw)
     tags = {e["structure"]: db[e["structure"]]["tag"] for e in t["entries"]}
     uses = Counter(_key(e, tags) for e in t["entries"])
@@ -94,7 +94,7 @@ def prepare(folder=BASE):
         )
         max_error = max(max_error, at._verify_part_transforms(option, look, shapes))
         options.append(option)
-    theme = dict(tags=tags, options=options, plugins=plugins, inputs=[SOURCE.name])
+    theme = dict(tags=tags, options=options, plugins=plugins, inputs=[source.name])
     prefix = at._read(WORK / "output/unified/rose1/saved-audit.json")["audit"][
         "variants"
     ]
@@ -138,7 +138,7 @@ def prepare(folder=BASE):
         minScale=min(scales),
         maxScale=max(scales),
     )
-    if (totals["total"], totals["bse"], boxes) != (1982, 1236, 148):
+    if source == SOURCE and (totals["total"], totals["bse"], boxes) != (1982, 1236, 148):
         raise ValueError(totals)
     at._save(folder / "theme.json", theme)
     at._save(folder / "unified.json", unified)
@@ -157,7 +157,7 @@ def prepare(folder=BASE):
     print(totals, plugins, extents, max_error)
 
 
-def install(folder=BASE, *, check_meshes=True):
+def install(folder=BASE, *, check_meshes=True, source=SOURCE):
     """Use the standard skin parent with scaling enabled only on this theme."""
     import unreal as u
 
@@ -165,7 +165,7 @@ def install(folder=BASE, *, check_meshes=True):
     plan = at._read(folder / "plan.json")
     if (
         not plan["nativeScale"]
-        or plan["originalSha256"] != sha256(SOURCE.read_bytes()).hexdigest()
+        or plan["originalSha256"] != sha256(source.read_bytes()).hexdigest()
     ):
         raise ValueError("White Ray source changed")
     state = at.install(folder, check_meshes=check_meshes)

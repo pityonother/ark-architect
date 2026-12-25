@@ -168,9 +168,12 @@ def action(session, cmd, key="", sections=None, fast=False, stock=False):
         status = w.connect()
         w.play = status.get("playing")
         assert w.play and status.get("pieStartedByTool")
-        pre = lab.PRELUDE + lab.READY + 'base=base.parent/"ray-dock"\n'
+        pre = lab.PRELUDE + lab.READY + f'base=base.parent/{ROOT.name!r}\n'
         if cmd == "install":
-            code = pre + "first=False\n" + lab.INSTALL
+            script = lab.INSTALL
+            if ROOT.name == 'ray-luna':
+                script = script.replace("mt.install(base,", "mt.install(base, source=base/'master.json',")
+            code = pre + "first=False\n" + script
         elif cmd == "build":
             code = (
                 pre

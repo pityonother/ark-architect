@@ -89,6 +89,28 @@ def plan(part):
     return part, m[3::4], dirs, size
 
 
+def _axis_error(directions, transform):
+    # The workshop's normalized matrix columns include the reflection sign.
+    # A UE transform stores it separately and can move a pair of signs into
+    # a 180-degree rotation without changing the matrix.
+    _, rotation, scales = transform
+    worst = max(
+        math.dist(want, [v * math.copysign(1, s) for v in axis])
+        for want, axis, s in zip(directions, axes(rotation), scales, strict=True)
+    )
+    return math.degrees(2 * math.asin(min(1.0, worst / 2)))
+
+
+def _local_delta(expected, component):
+    _, pos, directions, size = expected
+    local = component["local"]
+    return (
+        math.dist(pos, local[0]),
+        _axis_error(directions, local),
+        max(abs(abs(x) - y) for x, y in zip(local[2], size, strict=True)),
+    )
+
+
 def measure(recipe, actor):
     planned, live = defaultdict(list), defaultdict(list)
     for part in recipe["parts"]:
@@ -99,17 +121,25 @@ def measure(recipe, actor):
         return dict(model=False, actualMeshes=[c["asset"] for c in actor["visible"]])
     errors = [0.0, 0.0, 0.0]
     world_error = 0.0
+    world_angle = 0.0
+    host_rows = list(zip(*axes(actor["rotation"])))
     ratios = []
     components = []
     for key, group in planned.items():
-        for (part, pos, dirs, target), c, diff in assignments(group, live[key]):
+        for (part, pos, dirs, target), c, diff in assignments(
+            group, live[key], distance=_local_delta
+        ):
             errors = [max(p, q) for p, q in zip(errors, diff)]
             base = [math.hypot(*part["base"][i::4]) for i in range(3)]
             observed = c["world"][2]
+            world_dirs = [
+                [sum(x * y for x, y in zip(row, v)) for row in host_rows] for v in dirs
+            ]
+            world_angle = max(world_angle, _axis_error(world_dirs, c["world"]))
             world_error = max(
-                world_error, *[abs(v - t) for v, t in zip(observed, target)]
+                world_error, *[abs(abs(v) - t) for v, t in zip(observed, target)]
             )
-            factors = [v / t for v, t in zip(observed, base)]
+            factors = [abs(v) / t for v, t in zip(observed, base)]
             ratios.extend(factors)
             components.append(
                 dict(
@@ -133,13 +163,16 @@ def measure(recipe, actor):
         model=True,
         components=components,
         localErrors=errors,
+        worldAngleError=world_angle,
         worldScaleError=world_error,
         observedMin=min(ratios),
         observedMax=max(ratios),
         factorError=err,
         scaleStatus=status,
         scaleOK=scale,
-        geometryOK=scale and all(x <= lim for x, lim in zip(errors, LIMITS)),
+        geometryOK=scale
+        and world_angle <= LIMITS[1]
+        and all(x <= lim for x, lim in zip(errors, LIMITS)),
     )
 
 

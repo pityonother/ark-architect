@@ -10,6 +10,7 @@
 !/tools/group_compare.html
 !/tools/manta_compare.html
 !/tools/ray_dock.html
+!/tools/ray_luna.html
 !/tools/**/*.ps1
 !/desktop/*.cs
 !/desktop/*.csproj

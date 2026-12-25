@@ -127,13 +127,13 @@ def delta(expected, c):
     )
 
 
-def assignments(parts, seen):
+def assignments(parts, seen, *, distance=delta):
     # A repeated mesh under multiple transforms must be used once per child.
     # Solve a small one-to-one assignment, not a set/path membership check.
     n = len(parts)
     if n != len(seen):
         return None
-    errors = [[delta(p, c) for c in seen] for p in parts]
+    errors = [[distance(p, c) for c in seen] for p in parts]
 
     @lru_cache(None)
     def best(i, used):

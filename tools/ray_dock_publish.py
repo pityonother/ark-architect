@@ -385,7 +385,9 @@ def verify_edit(args, info):
 
 
 def main():
+    global TITLE, MODEL
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--luna", action="store_true", help="按霁月版命名，单独保留栈桥原稿")
     ap.add_argument("source", type=Path)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--exe", type=Path, default=review.EXE)
@@ -400,6 +402,8 @@ def main():
         help="Additionally open, edit and undo in a disposable UI profile.",
     )
     args = ap.parse_args()
+    if args.luna:
+        TITLE, MODEL = "逐潮 · 云海白鳐 · 霁月版", "WhiteRay-Luna"
     if args.verify_edit and args.no_photos:
         ap.error("界面核对需要启用预览")
     if not re.fullmatch(r"[0-9]{3,4}x[0-9]{3,4}", args.size):
