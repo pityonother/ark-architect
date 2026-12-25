@@ -100,7 +100,7 @@ def valid_part(part):
             raise ValueError(f"{t['name']} 的第 {i} 件仍引用临时主题")
 
 
-def prepare(path, out):
+def prepare(path, out, *, description=None):
     raw = path.read_bytes()
     source = json.loads(raw)
     parts = source["parts"] if isinstance(source, dict) else source
@@ -159,7 +159,7 @@ def prepare(path, out):
         dataVersion=1,
         name=TITLE,
         creator=parts[0]["template"]["creator"],
-        description="沿长桥进入潮汐厅，向左右展开白瓷双翼。全景工程可逐件编辑，游戏施工请使用配套的分段模板。",
+        description=description or "沿长桥进入潮汐厅，向左右展开白瓷双翼。全景工程可逐件编辑，游戏施工请使用配套的分段模板。",
         miscData="",
         snapOverrides=[index[i] for i in all_refs],
         entries=[by_id[i][0] for i in ids],
@@ -384,7 +384,7 @@ def verify_edit(args, info):
         )
 
 
-def main():
+def main(argv=None, *, description=None):
     global TITLE, MODEL
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--luna", action="store_true", help="按霁月版命名，单独保留栈桥原稿")
@@ -401,7 +401,7 @@ def main():
         action="store_true",
         help="Additionally open, edit and undo in a disposable UI profile.",
     )
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     if args.luna:
         TITLE, MODEL = "逐潮 · 云海白鳐 · 霁月版", "WhiteRay-Luna"
     if args.verify_edit and args.no_photos:
@@ -414,7 +414,7 @@ def main():
     if args.out.exists() and any(args.out.iterdir()):
         ap.error("输出目录已有文件。请另选空目录以保留之前的版本。")
     args.out.mkdir(parents=True, exist_ok=True)
-    summary = prepare(args.source, args.out)
+    summary = prepare(args.source, args.out, description=description)
     print(
         "Checked",
         summary["count"],

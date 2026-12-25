@@ -154,13 +154,13 @@ def package(key, sections, fast=False, stock=False):
     return job, source
 
 
-def action(session, cmd, key="", sections=None, fast=False, stock=False):
+def action(session, cmd, key="", sections=None, fast=False, stock=False, *, prepared=None):
     if not session.isalnum() or (cmd == "build" and not key.isalnum()):
         raise ValueError("Use a fresh alphanumeric session and trial name")
     w = lab.studio.open_studio(session)
     try:
         if cmd == "build":
-            job, source = package(key, sections, fast, stock)
+            job, source = prepared if prepared is not None else package(key, sections, fast, stock)
             out = w.folder / key
             out.mkdir(exist_ok=False)
             save(out / "source.json", source)
@@ -171,7 +171,7 @@ def action(session, cmd, key="", sections=None, fast=False, stock=False):
         pre = lab.PRELUDE + lab.READY + f'base=base.parent/{ROOT.name!r}\n'
         if cmd == "install":
             script = lab.INSTALL
-            if ROOT.name == 'ray-luna':
+            if ROOT.name == 'ray-luna' or ROOT.name.startswith('ray-fin-'):
                 script = script.replace("mt.install(base,", "mt.install(base, source=base/'master.json',")
             code = pre + "first=False\n" + script
         elif cmd == "build":
