@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>白鳐 · 同机位对照</title>
+<style>
+:root{color-scheme:dark;--night:#091d2b;--slate:#113348;--tide:#82e1dc;--gold:#eac481;--fog:#acccd5;--ivory:#f6f3ea;--line:#acccd532;--head:"STZhongsong","Source Han Serif SC","SimSun",serif;--code:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,h3,figure,p,ul{margin:0}
+body{background:var(--night);color:var(--ivory);font:14px/1.55 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+main{max-width:1830px;margin:0 auto;padding:0 clamp(16px,3.6vw,72px) 54px}
+button,a{border:0;cursor:pointer;color:inherit;font:inherit;background:none;padding:0;text-decoration:none;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+button:disabled{cursor:default;opacity:.38}
+button:hover:not([disabled]),a:hover{color:var(--gold)}
+svg{vertical-align:middle;width:18px;height:18px;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;fill:none;flex-shrink:0}
+.row,.tabs,.tools,.nav,.brand,.group,figcaption{display:flex;align-items:center;gap:10px}
+.spread,figcaption{justify-content:space-between}
+header{padding:clamp(20px,3.3vh,42px) 0 21px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.brand{gap:17px}
+.brand svg{width:clamp(60px,6vw,95px);height:auto;color:var(--gold)}
+.brand small,.over{color:var(--tide);font-size:12px;letter-spacing:.16em}
+h1{font:600 clamp(23px,2vw,34px)/1.3 var(--head);letter-spacing:.04em;margin-top:4px}
+.tabs{gap:0;padding:3px;border:1px solid var(--line);border-radius:7px}
+.tabs button{font-weight:600;padding:8px 20px;color:var(--fog);border-radius:4px}
+.tabs button[aria-pressed=true]{background:var(--tide);color:var(--night)}
+.tabs button[data-mode=visual][aria-pressed=true]{background:var(--gold)}
+.toolbar{margin:19px 0 13px;flex-wrap:wrap}
+.nav{gap:7px}
+.nav button,.tools button,.viewer-head>button{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:5px}
+.nav button:hover,.tools button:hover,.viewer-head>button:hover{border-color:var(--gold)}
+.number{font:15px var(--code);color:var(--gold);padding:0 6px 0 12px}
+h2{font-size:19px;letter-spacing:.04em;font-weight:500}
+.tools{gap:5px}
+.tools .zoom{width:67px;font:14px var(--code)}
+.hint{font-size:12px;color:var(--fog);margin-right:10px}
+.panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,1.35vw,25px)}
+figcaption{height:36px;font-size:13px;color:var(--fog)}
+figcaption strong{font-weight:500;color:var(--tide);display:flex;align-items:center;gap:10px;font-size:15px}
+figcaption strong::before{content:"";height:10px;width:10px;background:currentColor;clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%)}
+figure:last-child strong{color:var(--gold)}
+figcaption a svg{margin-left:4px;width:14px}
+.frame{display:grid;place-items:center;position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#05131e;color:var(--fog);cursor:zoom-in;border-radius:4px;isolation:isolate}
+.frame img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+.frame.panning{cursor:grab;touch-action:none}
+.frame.panning:active{cursor:grabbing}
+.note{display:flex;align-items:baseline;gap:12px;margin:15px 0 17px;color:var(--fog);font-size:13px}
+.note b{font-weight:500;color:var(--gold);white-space:nowrap}
+#strip{display:flex;gap:9px;overflow:auto;padding:3px 2px 10px;scrollbar-width:thin;scrollbar-color:var(--slate) transparent}
+.thumb{position:relative;flex:0 0 clamp(114px,10.5vw,185px);aspect-ratio:16/9;overflow:hidden;border-radius:3px;border:1px solid var(--line);text-align:left}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;opacity:.74}
+.thumb span{position:absolute;inset:auto 0 0;padding:12px 8px 5px;font-size:12px;background:linear-gradient(transparent,#06111ff2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb[aria-current=true]{outline:2px solid var(--gold);outline-offset:0}
+.thumb[aria-current=true] img,.thumb:hover img{opacity:1}
+.thumb[aria-current=true] span{color:var(--gold)}
+.record{margin-top:24px;padding:24px 0;border-top:1px solid var(--line)}
+.record h2{font:600 24px var(--head);margin-bottom:19px}
+#numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(218px,100%),1fr));gap:20px 0;margin:16px 0 24px}
+.metric{padding:0 18px;border-left:2px solid var(--line)}
+.metric small{font-size:13px;color:var(--fog)}
+.metric b{display:block;font:500 clamp(20px,1.8vw,31px)/1.55 var(--code);color:var(--gold)}
+.metric span{font-size:13px;color:var(--fog)}
+#notes{display:grid;gap:10px;color:var(--fog);max-width:79em;line-height:1.85}
+#links{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#links a{color:var(--tide);padding:6px 12px;border:1px solid var(--line);border-radius:4px}
+#links a:hover{color:var(--gold)}
+#links a svg{width:14px;margin-left:10px}
+dialog{inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:12px 20px 18px;background:#04121c;color:var(--ivory);border:none}
+dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px}
+body:has(dialog[open]){overflow:hidden}
+.viewer-head{flex-wrap:wrap;gap:9px}
+.viewer-head .tabs{margin-inline:auto}
+#large{height:100%;aspect-ratio:auto;cursor:zoom-in}
+#large.panning{cursor:grab}
+#large.panning:active{cursor:grabbing}
+#large img{object-fit:contain}
+#viewer-note{color:var(--fog);font-size:13px;text-align:center}
+@media(max-width:900px){
+ .hint{display:none}
+ .tabs button{padding-inline:12px}
+ header{padding-bottom:13px}
+ .brand{gap:10px}
+ h1{font-size:22px}
+ .nav h2{font-size:16px}
+ .toolbar{margin:14px 0 6px}
+ .note{gap:6px}
+}
+@media(max-width:740px){
+ .panes{grid-template-columns:1fr;gap:7px}
+ .toolbar>.tools{margin-left:auto}
+ .toolbar .number{padding-left:4px}
+ header .tabs{width:100%}
+ header .tabs button{flex:1}
+ .brand small{font-size:11px}
+ .thumb{flex-basis:125px}
+ #numbers{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .metric{padding:0 10px}
+ dialog{padding:9px}
+ .viewer-head .tabs{order:4}
+ .viewer-head .tools{order:5;margin-inline:auto}
+ .viewer-head>button{margin-left:auto}
+ #caption,#large-caption{max-width:53vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .note b{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;width:0;height:0">
+ <defs>
+  <symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="away" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+ </defs>
+</svg>
+<main>
+<header class="row spread">
+ <div class="brand">
+  <svg viewBox="0 0 116 66" aria-hidden="true">
+   <path fill="#174d60" d="M3 14Q17 32 44 19Q49 16 53 6L57 17H59L63 6Q67 16 72 19Q99 32 113 14Q107 31 77 34Q64 36 58 45Q52 36 39 34Q9 31 3 14Z"/>
+   <path d="M12 22Q30 35 48 25M104 22Q86 35 68 25M58 45C61 52 54 55 59 63"/>
+   <circle cx="58" cy="26" r="7" fill="#082334"/><path fill="#82e1dc" stroke="none" d="m58 21 4 5-4 5-4-5Z"/>
+  </svg>
+  <div><small>方舟建筑工坊　/　DevKit 同机位对照</small><h1 id="title"></h1></div>
+ </div>
+ <a href="tests.html" style="color:var(--tide);font-weight:600">施工实录与翼根近照 ↗</a>
+ <div class="tabs" aria-label="对照场景" role="group">
+  <button data-mode="native">原版锤现场</button>
+  <button data-mode="visual">独立外观对照</button>
+ </div>
+</header>
+<section aria-label="实景与工坊照片">
+ <div class="toolbar row spread">
+  <div class="nav" id="nav"></div>
+  <div class="tools" id="tools"></div>
+ </div>
+ <div class="panes">
+  <figure>
+   <figcaption><strong>工坊原稿</strong><a id="open-workshop" target="_blank" rel="noopener">打开原图 <svg><use href="#away"/></svg></a></figcaption>
+   <button id="workshop" class="frame" aria-label="放大工坊原稿"></button>
+  </figure>
+  <figure>
+   <figcaption><strong id="source"></strong><a id="open-reference" target="_blank" rel="noopener">打开原图 <svg><use href="#away"/></svg></a></figcaption>
+   <button id="reference" class="frame" aria-label="放大对照图"></button>
+  </figure>
+ </div>
+ <div class="note" role="status"><b id="tag"></b><span id="note"></span></div>
+ <nav aria-label="选择镜头" id="strip"></nav>
+</section>
+<section class="record">
+ <h2>现场记录</h2>
+ <div id="numbers"></div>
+ <div id="notes"></div>
+ <div id="links"></div>
+</section>
+</main>
+<dialog id="viewer" aria-label="单图大图查看">
+ <div class="viewer-head row spread">
+  <div class="nav" id="large-nav"></div>
+  <div class="tabs" role="group" aria-label="单图来源">
+   <button data-side="workshop">工坊原稿</button>
+   <button data-side="reference" id="large-mode"></button>
+  </div>
+  <div class="tools" id="large-tools"></div>
+  <button title="关闭大图 · Esc" aria-label="关闭大图" id="exit"><svg><use href="#close"/></svg></button>
+ </div>
+ <button id="large" class="frame" aria-label="点击放大或复原"></button>
+ <p id="viewer-note"></p>
+</dialog>
+<script>
+'use strict'
+const data=__RAY_DATA__
+const id=s=>document.getElementById(s)
+const label={native:'原版锤现场',visual:'独立外观对照'}
+const message={
+ native:'原版模板锤读入 1,693 件，实际放下 28 块地基。空白处是停工现场。切到「独立外观对照」可以看全貌。',
+ visual:'另开 DevKit 场景，按设计坐标直接放置并套皮。仅核对模型、材质与缩放，不能作为原版模板锤自动建成的证据。'
+}
+const allViews=data.views
+const num=i=>String(i).padStart(2,'0')
+const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
+const icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>'
+function add(parent,tag,text=''){
+ const child=document.createElement(tag)
+ child.textContent=text
+ parent.append(child)
+ return child
+}
+function url(path){
+ if(!path||/^[\s\\/]|^[a-z][a-z0-9+.-]*:/i.test(path))return ''
+ return path
+}
+const dialog=id('viewer')
+const strip=id('strip')
+let mode=location.hash==='#visual'?'visual':allViews.some(v=>v.native)?'native':'visual', side='workshop'
+let views=allViews.filter(v=>v[mode])
+let index=0
+let zoom=1,x=0,y=0,drag=null,cancelClick=false
+const view=()=>views[index]
+const source=k=>k==='workshop'?'workshop':mode
+const caption=()=>view().caption||view().name
+function switchView(n,scroll=true){
+ index=(n+views.length)%views.length
+ reset()
+ render(scroll)
+}
+function changeMode(name){
+ if(mode===name)return
+ const previous=view()
+ mode=name
+ views=allViews.filter(v=>v[mode])
+ index=views.indexOf(previous)
+ if(index<0){index=0;reset()}
+ filmstrip()
+ render(true)
+}
+function selectSide(name){
+ side=name
+ renderLarge()
+}
+function fill(frame,which,link){
+ const path=url(view()[source(which)])
+ if(link){link.hidden=!path;link.href=path||''}
+ frame.disabled=!path
+ frame.replaceChildren()
+ if(!path){
+  frame.textContent='该场景未拍摄此机位'
+  return
+ }
+ const img=add(frame,'img')
+ img.alt=(which==='workshop'?'工坊原稿':label[mode])+' · '+caption()
+ img.draggable=false
+ img.onerror=()=>{
+  if(!frame.contains(img))return
+  frame.textContent='原图未找到，请检查相册目录'
+  frame.disabled=true
+ }
+ img.src=path
+}
+function transform(){
+ const bound=(zoom-1)/2
+ x=clamp(x,-bound,bound);y=clamp(y,-bound,bound)
+ for(const frame of document.querySelectorAll('.frame')){
+  const img=frame.querySelector('img')
+  if(img)img.style.transform='translate('+(100*x)+'%,'+(100*y)+'%) scale('+zoom+')'
+  frame.classList.toggle('panning',zoom>1)
+ }
+ for(const z of document.querySelectorAll('.zoom'))z.textContent=Math.round(zoom*100)+'%'
+ for(const b of document.querySelectorAll('.plus'))b.disabled=zoom>=6
+ for(const b of document.querySelectorAll('.minus'))b.disabled=zoom<=1
+}
+function magnify(f,u=0,v=0){
+ const next=clamp(zoom*f,1,6), factor=next/zoom
+ x=u+(x-u)*factor;y=v+(y-v)*factor
+ zoom=next
+ transform()
+}
+function reset(){
+ zoom=1;x=y=0
+ transform()
+}
+function renderLarge(){
+ id('large-mode').textContent=label[mode]
+ id('large-mode').disabled=!view()[mode]
+ for(const b of document.querySelectorAll('[data-side]'))b.setAttribute('aria-pressed',b.dataset.side===side)
+ id('viewer-note').textContent=side==='workshop'?'工坊原稿 · 左右键换镜头，滚轮缩放，按 Esc 返回双图。':message[mode]
+ if(dialog.open)fill(id('large'),side)
+ transform()
+}
+function render(scroll){
+ for(const b of document.querySelectorAll('[data-mode]')){
+  b.disabled=!allViews.some(v=>v[b.dataset.mode])
+  b.setAttribute('aria-pressed',mode===b.dataset.mode)
+ }
+ for(const n of document.querySelectorAll('.number'))n.textContent=num(index+1)+' / '+num(views.length)
+ for(const c of document.querySelectorAll('.caption'))c.textContent=caption()
+ id('source').textContent='DevKit · '+label[mode]
+ id('tag').textContent=mode==='native'?'施工现场':'外观验证'
+ id('note').textContent=message[mode]+(views.length<allViews.length?'  本组拍摄了 '+views.length+' 个机位。':'')
+ fill(id('workshop'),'workshop',id('open-workshop'))
+ fill(id('reference'),'reference',id('open-reference'))
+ for(const [i,t] of [...strip.children].entries()){
+  t.setAttribute('aria-current',i===index)
+  t.title=(views[i].caption||views[i].name)+(views[i][mode]?'':' · 此场景未拍摄')
+ }
+ const t=strip.children[index]
+ if(scroll&&t)strip.scrollLeft=t.offsetLeft-strip.offsetLeft-(strip.clientWidth-t.clientWidth)/2
+ if(!view()[mode])side='workshop'
+ renderLarge()
+}
+function initTools(large){
+ const prefix=large?'large-':''
+ const nav=id(prefix+'nav')
+ const tools=id(prefix+'tools')
+ function button(parent,title,symbol,fn){
+  const b=add(parent,'button')
+  b.title=title;b.setAttribute('aria-label',title)
+  b.innerHTML=icon(symbol)
+  b.className=symbol
+  b.onclick=fn
+  return b
+ }
+ button(nav,'上一镜头 · ←','left',()=>switchView(index-1))
+ button(nav,'下一镜头 · →','right',()=>switchView(index+1))
+ add(nav,'span').className='number'
+ const c=add(nav,'h2')
+ c.className='caption';c.id=prefix+'caption';c.setAttribute('aria-live','polite')
+ if(!large)add(tools,'span','双图联动缩放　·　点图放大　·　← → 切镜头').className='hint'
+ button(tools,'缩小','minus',()=>magnify(.8))
+ const z=add(tools,'button')
+ z.className='zoom';z.title='恢复原始比例';z.onclick=reset
+ button(tools,'放大','plus',()=>magnify(1.25))
+}
+function anchor(frame,e){
+ const b=frame.getBoundingClientRect()
+ return [(e.clientX-b.left)/b.width-.5,(e.clientY-b.top)/b.height-.5]
+}
+for(const frame of document.querySelectorAll('.frame')){
+ frame.addEventListener('wheel',e=>{
+  if(e.ctrlKey||frame.disabled)return
+  e.preventDefault()
+  magnify(e.deltaY<0?1.15:1/1.15,...anchor(frame,e))
+ },{passive:false})
+ frame.onpointerdown=e=>{
+  cancelClick=false
+  if(e.button!==0||zoom<=1||frame.disabled)return
+  frame.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,x,y,u:e.clientX,v:e.clientY}
+ }
+ frame.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  const a=e.clientX-drag.u,b=e.clientY-drag.v
+  if(Math.hypot(a,b)>3)cancelClick=true
+  x=drag.x+a/frame.clientWidth;y=drag.y+b/frame.clientHeight
+  transform()
+ }
+ frame.onpointerup=frame.onpointercancel=frame.onlostpointercapture=()=>{drag=null}
+ frame.onclick=e=>{
+  if(cancelClick&&e.detail){cancelClick=false;return}
+  if(frame.id==='large'){
+   if(zoom>1)reset()
+   else magnify(2,...(e.detail?anchor(frame,e):[0,0]))
+   return
+  }
+  dialog.showModal()
+  selectSide(frame.id)
+ }
+}
+document.title=id('title').textContent=data.title
+function filmstrip(){
+ strip.replaceChildren()
+ for(const [i,v] of views.entries()){
+  const t=add(strip,'button')
+  t.className='thumb'
+  const img=add(t,'img')
+  img.alt='';img.loading='lazy';img.src=url(v.workshop||v.native||v.visual)
+  add(t,'span',num(i+1)+'  '+(v.caption||v.name))
+  t.onclick=()=>switchView(i)
+ }
+}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>changeMode(b.dataset.mode)
+for(const b of document.querySelectorAll('[data-side]'))b.onclick=()=>selectSide(b.dataset.side)
+id('exit').onclick=()=>dialog.close()
+dialog.onclose=()=>{id('large').replaceChildren();reset()}
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.key==='ArrowLeft')switchView(index-1)
+ else if(e.key==='ArrowRight')switchView(index+1)
+ else if(e.key==='+'||e.key==='=')magnify(1.25)
+ else if(e.key==='-')magnify(.8)
+ else if(e.key==='0')reset()
+ else if(e.key==='Escape'&&!dialog.open)reset()
+ else return
+ e.preventDefault()
+})
+for(const m of data.metrics){
+ const box=add(id('numbers'),'div')
+ box.className='metric'
+ add(box,'small',m.label)
+ add(box,'b',m.value)
+ if(m.note)add(box,'span',m.note)
+}
+for(const s of data.summary)add(id('notes'),'p',s)
+for(const link of data.links){
+ if(!url(link.url))continue
+ const a=add(id('links'),'a',link.name)
+ a.href=url(link.url)
+ a.insertAdjacentHTML('beforeend',icon('away'))
+}
+initTools(false);initTools(true);filmstrip();render(false)
+</script>
+</body>
+</html>

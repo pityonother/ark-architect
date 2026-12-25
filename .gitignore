@@ -8,6 +8,7 @@
 !/tools/**/*.py
 !/tools/**/*.mjs
 !/tools/group_compare.html
+!/tools/manta_compare.html
 !/tools/**/*.ps1
 !/desktop/*.cs
 !/desktop/*.csproj
