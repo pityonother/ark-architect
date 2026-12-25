@@ -252,9 +252,14 @@ class TideCamera(ms.RayPhotographer):
             "floor",
             "entry",
             "belly",
+            "deck",
+            "west",
+            "walk",
+            "galleryeast",
+            "gallerywest",
         )
         self.soft.set_intensity(0)
-        if interior:
+        if interior and getattr(self, "bounce_enabled", True):
             p = [(a + b) / 2 for a, b in zip(view["eye"], view["aim"])]
             p[2] = 640 if view["name"] == "belly" else 1435
             self.bounce.set_actor_location(self.origin + U.Vector(*p), False, True)
@@ -309,7 +314,9 @@ class TideCamera(ms.RayPhotographer):
         super().finish(status, error)
 
 
-def start(trial, views, lights, *, out_name="native", day_ev=-0.22, night_ev=0, gain=1):
+def start(
+    trial, views, lights, *, out_name="native", day_ev=-0.22, night_ev=0, gain=1, bounce=True
+):
     """Start one paired capture and return immediately. Offsets in UE centimetres."""
     trial.check_world()
     if (
@@ -325,6 +332,7 @@ def start(trial, views, lights, *, out_name="native", day_ev=-0.22, night_ev=0, 
         )
     shots = _shots(views)
     o = TideCamera.__new__(TideCamera)
+    o.bounce_enabled = bool(bounce)
     o.restored = False
     o._undo, o._spawned = [], []
     o.ops, o.world, o.pc = trial.ops, trial.world, trial.pc

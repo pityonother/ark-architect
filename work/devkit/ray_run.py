@@ -171,7 +171,7 @@ def action(session, cmd, key="", sections=None, fast=False, stock=False, *, prep
         pre = lab.PRELUDE + lab.READY + f'base=base.parent/{ROOT.name!r}\n'
         if cmd == "install":
             script = lab.INSTALL
-            if ROOT.name == 'ray-luna' or ROOT.name.startswith('ray-fin-'):
+            if ROOT.name in ("ray-luna", "ray-tide") or ROOT.name.startswith("ray-fin-"):
                 script = script.replace("mt.install(base,", "mt.install(base, source=base/'master.json',")
             code = pre + "first=False\n" + script
         elif cmd == "build":
