@@ -125,6 +125,20 @@ try{
    !f.model?null:f.native?'group-photo-'+f.native:'wk-model-'+f.hash)
  }
  Object.assign(metrics,{works:wk.items.length,templates:wk.totals.distinct,parts:wk.totals.parts})
+ // Local originals are optional. Keep full .arkwork text (layers, skin parameters,
+ // locks) in its own compressed asset, never in core or the Wikily template index.
+ const ray=p.resolve(__dirname,'../../local-data/collections/originals/WhiteRay')
+ if(fs.existsSync(ray+'.arkwork')&&fs.existsSync(ray+'.jpg')){
+  const body=fs.readFileSync(ray+'.arkwork','utf8').replace(/^\uFEFF/,'')
+  const project=JSON.parse(body)
+  if(project.arkArchitect!==1||!Array.isArray(project.locked))throw Error('白鳐工程格式无效')
+  const t=require('../exchange/exchange.js').parseTemplate(project.templateText??JSON.stringify(project.template))
+  const cover=fs.readFileSync(ray+'.jpg')
+  if(cover[0]!==255||cover[1]!==216)throw Error('白鳐封面应为 JPEG 图片')
+  json('original-white-ray',body)
+  store('picture-white-ray',cover,'image/jpeg')
+  metrics.whiteRay={pieces:t.entries.length}
+ }
  const thumbs=process.env.ARK_THUMB_DIR
  if(thumbs){
   const map=JSON.parse(fs.readFileSync(p.join(thumbs,'index.json')))

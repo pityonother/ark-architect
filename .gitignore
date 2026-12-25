@@ -16,6 +16,7 @@
 !/desktop/*.xaml
 !/work/desktop/*.html
 !/work/desktop/*.sql
+!/work/desktop/white-ray.json
 !/work/desktop/*.cmd
 !/work/**/*.py
 !/work/**/*.mjs

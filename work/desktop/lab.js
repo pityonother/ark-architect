@@ -52,10 +52,23 @@ export function attachLab(api,editor){
    '<div class="row">'+action(key,match?'重新载入原版':'打开工程')+'<span class="spacer"></span>'+
    (key==='clock'?action('original','作者原件 · 615'):action('rose-tour','漫步花廊'))+'</div></div></article>'
  }
+ function whiteRayCard(){
+  const ray=api.boot.summary?.whiteRay
+  if(!ray)return ''
+  return '<article class="labOriginal"><button class="labCover" data-demo="white-ray" aria-label="打开逐潮 · 云海白鳐">'+
+   '<img alt="" src="'+api.url('picture-white-ray')+'"><span>可编辑工程</span></button>'+
+   '<div class="labCardText"><span>工坊原创　/　'+count(ray.pieces)+' 件</span><h3>逐潮 · 云海白鳐</h3>'+
+   '<p>沿五座花拱走进潮汐厅，抬头看天井，登上翼背的花园。内置九个镜头，可逐件调整外观。</p>'+
+   '<div class="row">'+action('white-ray','打开编辑')+'</div></div></article>'
+ }
  function works(){
   const deck=q('labWorks')
-  if(!catalog?.list){deck.textContent='精选工程未安装。仍可使用 DevKit 检查当前工程。';return}
-  deck.innerHTML='<div class="labCards">'+showExample('rose','绯蔷宫 · 玫瑰花走廊','工坊设计　/　2,148 件　·　'+(catalog.compact?'两锤、五锤、九锤':catalog.list.rose.sequence?'双锤或九锤':'两锤'),
+  const original=whiteRayCard()
+  if(!catalog?.list){
+   deck.innerHTML=original?'<div class="labCards">'+original+'</div>':'精选工程未安装。仍可使用 DevKit 检查当前工程。'
+   return
+  }
+  deck.innerHTML='<div class="labCards">'+original+showExample('rose','绯蔷宫 · 玫瑰花走廊','工坊设计　/　2,148 件　·　'+(catalog.compact?'两锤、五锤、九锤':catalog.list.rose.sequence?'双锤或九锤':'两锤'),
     '沿七重花拱走进玻璃中殿。花廊参考长情的视频，双塔与花房为新设计。外观需 Deluxe Dreamhouse。')+
    showExample('clock','蒸汽朋克小屋','LolsAtLance　/　Wikily #212　·　施工版',
     '保留原皮肤和烟囱顶高度，修整屋面和栏杆。施工版 628 件，需两处落地标高。封面为 DevKit 现场。')+
@@ -69,12 +82,19 @@ export function attachLab(api,editor){
   const id=walk?'rose':issues?'original':key
   const ticket=seq
   tip('正在预载模型和皮肤，并保留当前工程快照…')
-  const text=await send('demoProject',{key:id})
+  let text
+  if(id==='white-ray'){
+   await api.warm(['original-white-ray'])
+   text=api.json('original-white-ray')
+  }else text=await send('demoProject',{key:id})
   if(!modal.open||ticket!==seq)return
   await api.mirror(snapshot(),'snapshot')
   if(!modal.open||ticket!==seq)return
   await api.openBody(text)
   modal.close()
+  if(id==='white-ray'){
+   document.querySelector('#roseTour [data-eye="0"]')?.click()
+  }
   if(id==='clock'||id==='original'&&!issues){
    const v=editor.view
    v.visit([5250,-4100,3060],[0,-80,1060],Math.min(72,Math.max(34,43/v.aspect)))
@@ -83,6 +103,7 @@ export function attachLab(api,editor){
   if(issues)editor.locate(catalog.list.original.groups.flatMap(g=>g.ids))
   if(walk)requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelector('#roseTour [data-eye="1"]')?.click()))
   toast(issues?'已选中原作者文件中的 14 件。打开「实测」可分别定位。':
+    id==='white-ray'?'点击下方镜头参观白鳐。当前为工坊设计稿，尚未验证自动建造。':
     id==='rose'?'工程含两个施工分段。点击下方镜头切换视角。':'已按原有皮肤载入，Ctrl + Z 可返回上一工程')
  }
  function tab(key){
